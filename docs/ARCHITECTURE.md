@@ -1,0 +1,35 @@
+# ARCHITECTURE
+
+## Overview
+
+The project is a front-end-only Phaser application served by Vite. There is no backend, no multiplayer layer, and no TypeScript build complexity. The architecture should stay lightweight until gameplay systems prove they need more structure.
+
+## Current Runtime Layout
+
+- `index.html` hosts the Vite entry point
+- `src/main.js` mounts the application shell and starts Phaser
+- `src/style.css` owns the desktop presentation around the fixed-size canvas
+- `src/game/config.js` defines the shared Phaser configuration
+- `src/game/createGame.js` creates and manages the Phaser game instance
+- `src/game/scenes/BootScene.js` provides the current non-gameplay bootstrap scene
+
+## Asset Layout
+
+- `public/audio/` is reserved for music, ambience, and sound effects
+- `public/levels/` is reserved for level images and any lightweight level metadata kept alongside them
+
+## Intended Growth Path
+
+As gameplay is added, keep code grouped by behavior instead of by abstract engine layers.
+
+- scenes for boot, menus, and gameplay flow
+- systems for territory logic, enemy routing, and scoring
+- entities for the otter, ferrets, chickens, and hazards
+- data or config modules for levels and tuning values
+
+## Guardrails
+
+- Preserve fixed `1024x768` rendering unless the product direction changes
+- Keep browser-only assumptions explicit
+- Favor plain modules and clear data flow over framework-style indirection
+- Only introduce new dependencies when a concrete problem justifies them

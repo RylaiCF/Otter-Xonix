@@ -1,0 +1,53 @@
+# Otter Xonix
+
+Otter Xonix is a desktop-only browser game project inspired by Xonix and Qix. This repository currently contains the bootstrap foundation: a Vite-powered vanilla JavaScript app, Phaser 3 wired into a fixed `1024x768` game shell, and the project documentation needed to guide future implementation.
+
+## Current Status
+
+- Vite vanilla JavaScript scaffold is installed
+- Phaser 3 is installed and mounted into the app
+- The running app shows a non-gameplay bootstrap scene
+- Documentation and contributor guidance are in place
+
+## Tech Stack
+
+- Vanilla JavaScript
+- Phaser 3
+- Vite
+
+## Scripts
+
+- `npm run dev` starts the local development server
+- `npm run build` creates a production build in `dist/`
+- `npm run preview` serves the production build locally
+
+## Project Structure
+
+```text
+.
+|-- AGENTS.md
+|-- README.md
+|-- docs/
+|-- public/
+|   |-- audio/
+|   `-- levels/
+`-- src/
+    |-- game/
+    |   `-- scenes/
+    |-- main.js
+    `-- style.css
+```
+
+## Local Development
+
+1. Install dependencies with `npm install`
+2. Start the dev server with `npm run dev`
+3. Open the local URL printed by Vite in your browser
+
+## Documentation
+
+- [`docs/GAME_SPEC.md`](./docs/GAME_SPEC.md)
+- [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)
+- [`docs/ROADMAP.md`](./docs/ROADMAP.md)
+- [`docs/AI_WORKFLOW.md`](./docs/AI_WORKFLOW.md)
+- [`docs/PLAYTEST_NOTES.md`](./docs/PLAYTEST_NOTES.md)
