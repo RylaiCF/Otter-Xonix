@@ -27,13 +27,14 @@ Create the Phaser app shell, fixed-size viewport, and base scene flow needed to 
 - Scene bootstrapping is clear enough to support future menu and gameplay scenes.
 
 ### 2. Grid And Player Movement
-**Status:** Planned
+**Status:** In Progress
 
 Establish the playfield model and the otter's movement rules across revealed and hidden space.
 
 - A grid or equivalent territory model distinguishes revealed, hidden, boundary, and active trail states.
 - The otter can move predictably with keyboard input.
 - Movement rules for safe travel versus risky traversal are explicit and testable.
+- Keep this milestone `In Progress` until the browser smoke test passes cleanly in the local environment.
 
 ### 3. Territory Capture
 **Status:** Planned

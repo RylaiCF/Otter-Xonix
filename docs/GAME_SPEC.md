@@ -22,14 +22,21 @@ Otter Xonix is a 2D territory-reveal game inspired by Xonix and Qix. The player 
 
 ## Current Phase
 
-This repository is in bootstrap mode. The app should provide a clean, non-gameplay Phaser shell without implementing:
+This repository is in the movement foundation milestone. The current build includes:
 
-- player movement
-- territory capture
-- collisions
+- a grid-based playfield model
+- a fixed safe boundary start position
+- keyboard movement with Arrow keys and WASD
+- active trail creation while moving from safe territory into hidden territory
+
+The current build still does not implement:
+
+- territory capture resolution
+- enemy behavior
+- life loss
 - scoring
-- win or loss conditions
-- asset loading pipelines beyond folder setup
+- level progression
+- production asset loading pipelines
 
 ## Early Gameplay Goals
 

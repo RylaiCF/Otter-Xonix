@@ -11,7 +11,7 @@ app.innerHTML = `
         <h1>Otter Xonix</h1>
       </div>
       <p class="app-shell__status">
-        Fixed 1024x768 Phaser shell. Gameplay is intentionally not implemented yet.
+        Milestone 2 debug build: grid movement, safe boundary travel, and active trail creation.
       </p>
     </header>
 

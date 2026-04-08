@@ -1,0 +1,73 @@
+export const CELL_SIZE = 16;
+export const GRID_WIDTH = 64;
+export const GRID_HEIGHT = 48;
+
+export const CELL_STATES = {
+  HIDDEN: 'hidden',
+  REVEALED: 'revealed',
+  BOUNDARY: 'boundary',
+  ACTIVE_TRAIL: 'activeTrail',
+};
+
+const SAFE_STATES = new Set([CELL_STATES.REVEALED, CELL_STATES.BOUNDARY]);
+
+export function createPlayfield() {
+  const cells = [];
+
+  for (let y = 0; y < GRID_HEIGHT; y += 1) {
+    const row = [];
+
+    for (let x = 0; x < GRID_WIDTH; x += 1) {
+      const isEdge =
+        x === 0 || y === 0 || x === GRID_WIDTH - 1 || y === GRID_HEIGHT - 1;
+
+      row.push(isEdge ? CELL_STATES.BOUNDARY : CELL_STATES.HIDDEN);
+    }
+
+    cells.push(row);
+  }
+
+  return {
+    cells,
+    width: GRID_WIDTH,
+    height: GRID_HEIGHT,
+    cellSize: CELL_SIZE,
+  };
+}
+
+export function isInsideGrid(x, y) {
+  return x >= 0 && y >= 0 && x < GRID_WIDTH && y < GRID_HEIGHT;
+}
+
+export function getCellState(playfield, x, y) {
+  if (!isInsideGrid(x, y)) {
+    return null;
+  }
+
+  return playfield.cells[y][x];
+}
+
+export function setCellState(playfield, x, y, state) {
+  if (!isInsideGrid(x, y)) {
+    return false;
+  }
+
+  playfield.cells[y][x] = state;
+  return true;
+}
+
+export function isSafeState(state) {
+  return SAFE_STATES.has(state);
+}
+
+export function isSafeCell(playfield, x, y) {
+  return isSafeState(getCellState(playfield, x, y));
+}
+
+export function clearTrail(playfield, trailCells) {
+  trailCells.forEach(({ x, y }) => {
+    if (getCellState(playfield, x, y) === CELL_STATES.ACTIVE_TRAIL) {
+      setCellState(playfield, x, y, CELL_STATES.HIDDEN);
+    }
+  });
+}

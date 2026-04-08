@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BootScene } from './scenes/BootScene.js';
+import { GameScene } from './scenes/GameScene.js';
 
 export const GAME_WIDTH = 1024;
 export const GAME_HEIGHT = 768;
@@ -11,7 +11,7 @@ export function createGameConfig(parent) {
     width: GAME_WIDTH,
     height: GAME_HEIGHT,
     backgroundColor: '#102625',
-    scene: [BootScene],
+    scene: [GameScene],
     banner: false,
     render: {
       antialias: true,

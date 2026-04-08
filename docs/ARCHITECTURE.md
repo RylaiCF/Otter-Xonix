@@ -11,7 +11,10 @@ The project is a front-end-only Phaser application served by Vite. There is no b
 - `src/style.css` owns the desktop presentation around the fixed-size canvas
 - `src/game/config.js` defines the shared Phaser configuration
 - `src/game/createGame.js` creates and manages the Phaser game instance
-- `src/game/scenes/BootScene.js` provides the current non-gameplay bootstrap scene
+- `src/game/playfield.js` defines the grid model and cell-state helpers
+- `src/game/player.js` owns player input state and step-based movement rules
+- `src/game/debugRenderer.js` draws the board and debug overlay
+- `src/game/scenes/GameScene.js` composes the playfield, movement loop, and debug rendering
 
 ## Asset Layout
 
@@ -26,6 +29,14 @@ As gameplay is added, keep code grouped by behavior instead of by abstract engin
 - systems for territory logic, enemy routing, and scoring
 - entities for the otter, ferrets, chickens, and hazards
 - data or config modules for levels and tuning values
+
+## Current Gameplay Structure
+
+Milestone 2 uses a grid-first architecture intended to support territory capture next.
+
+- The playfield uses explicit cell states for hidden, revealed, boundary, and active trail space.
+- The scene advances the otter in fixed time steps instead of free movement.
+- Trail cleanup is temporary and does not yet resolve captured territory.
 
 ## Guardrails
 
