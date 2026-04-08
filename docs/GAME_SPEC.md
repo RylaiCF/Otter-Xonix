@@ -27,6 +27,7 @@ This repository is in the movement foundation milestone. The current build inclu
 - a grid-based playfield model
 - a fixed safe boundary start position
 - keyboard movement with Arrow keys and WASD
+- one key press keeps movement active until redirected or blocked
 - active trail creation while moving from safe territory into hidden territory
 
 The current build still does not implement:

@@ -29,10 +29,12 @@ export function createDebugRenderer(scene) {
 
 export function renderDebugScene(renderer, playfield, player) {
   const { graphics, debugText } = renderer;
+  const boardWidth = GRID_WIDTH * CELL_SIZE;
+  const boardHeight = GRID_HEIGHT * CELL_SIZE;
 
   graphics.clear();
   graphics.fillStyle(0x081313, 1);
-  graphics.fillRect(0, 0, GRID_WIDTH * CELL_SIZE, GRID_HEIGHT * CELL_SIZE);
+  graphics.fillRect(0, 0, boardWidth, boardHeight);
 
   for (let y = 0; y < GRID_HEIGHT; y += 1) {
     for (let x = 0; x < GRID_WIDTH; x += 1) {
@@ -43,6 +45,9 @@ export function renderDebugScene(renderer, playfield, player) {
       graphics.fillRect(x * CELL_SIZE, y * CELL_SIZE, CELL_SIZE - 1, CELL_SIZE - 1);
     }
   }
+
+  graphics.lineStyle(2, 0xcfe9d8, 0.65);
+  graphics.strokeRect(1, 1, boardWidth - 2, boardHeight - 2);
 
   graphics.fillStyle(0x061011, 0.86);
   graphics.fillRoundedRect(8, 8, 292, 94, 12);

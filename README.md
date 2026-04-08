@@ -8,6 +8,7 @@ Otter Xonix is a desktop-only browser game project inspired by Xonix and Qix. Th
 - Phaser 3 is installed and mounted into the app
 - The running app shows a grid-based gameplay debug scene
 - Keyboard movement and active trail creation are implemented for milestone 2
+- One direction key press keeps the otter moving until redirected or blocked
 - Documentation and contributor guidance are in place
 
 ## Tech Stack

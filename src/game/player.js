@@ -42,19 +42,7 @@ export function createPlayerState() {
 
 export function createInputState() {
   return {
-    heldDirections: {
-      up: false,
-      down: false,
-      left: false,
-      right: false,
-    },
-    pressOrder: {
-      up: 0,
-      down: 0,
-      left: 0,
-      right: 0,
-    },
-    sequence: 0,
+    requestedDirection: null,
   };
 }
 
@@ -65,52 +53,24 @@ export function applyKeyState(inputState, code, isDown) {
     return null;
   }
 
-  inputState.heldDirections[directionName] = isDown;
-
   if (isDown) {
-    inputState.sequence += 1;
-    inputState.pressOrder[directionName] = inputState.sequence;
+    inputState.requestedDirection = directionName;
   }
 
   return directionName;
 }
 
-export function getLatestHeldDirection(inputState) {
-  let latestName = null;
-  let latestOrder = -1;
-
-  Object.keys(inputState.heldDirections).forEach((directionName) => {
-    if (!inputState.heldDirections[directionName]) {
-      return;
-    }
-
-    const order = inputState.pressOrder[directionName];
-
-    if (order > latestOrder) {
-      latestOrder = order;
-      latestName = directionName;
-    }
-  });
-
-  return latestName;
-}
-
 export function stepPlayer(player, playfield, inputState) {
-  const latestHeldDirection = getLatestHeldDirection(inputState);
-
-  if (latestHeldDirection) {
-    player.queuedDirection = latestHeldDirection;
-  } else if (
-    player.queuedDirection &&
-    !inputState.heldDirections[player.queuedDirection]
-  ) {
-    player.queuedDirection = null;
+  if (inputState.requestedDirection) {
+    player.queuedDirection = inputState.requestedDirection;
+    inputState.requestedDirection = null;
   }
 
-  const directionName = resolveDirection(player, playfield, inputState);
+  const directionName = resolveDirection(player, playfield);
 
   if (!directionName) {
     player.currentDirection = null;
+    player.queuedDirection = null;
     return { moved: false, trailResolved: false };
   }
 
@@ -144,25 +104,13 @@ export function stepPlayer(player, playfield, inputState) {
   return { moved: true, trailResolved: false };
 }
 
-function resolveDirection(player, playfield, inputState) {
-  const candidates = [];
-
-  if (player.queuedDirection && inputState.heldDirections[player.queuedDirection]) {
-    candidates.push(player.queuedDirection);
-  }
-
-  if (
-    player.currentDirection &&
-    inputState.heldDirections[player.currentDirection]
-  ) {
-    candidates.push(player.currentDirection);
-  }
-
-  const uniqueCandidates = candidates.filter(
-    (directionName, index, values) => values.indexOf(directionName) === index,
+function resolveDirection(player, playfield) {
+  const candidates = [player.queuedDirection, player.currentDirection].filter(
+    (directionName, index, values) =>
+      Boolean(directionName) && values.indexOf(directionName) === index,
   );
 
-  for (const directionName of uniqueCandidates) {
+  for (const directionName of candidates) {
     if (canMove(player, playfield, directionName)) {
       return directionName;
     }
@@ -172,6 +120,10 @@ function resolveDirection(player, playfield, inputState) {
 }
 
 function canMove(player, playfield, directionName) {
+  if (!directionName || !DIRECTIONS[directionName]) {
+    return false;
+  }
+
   const direction = DIRECTIONS[directionName];
   const nextX = player.x + direction.dx;
   const nextY = player.y + direction.dy;
