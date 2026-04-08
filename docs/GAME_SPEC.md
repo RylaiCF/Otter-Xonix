@@ -22,21 +22,22 @@ Otter Xonix is a 2D territory-reveal game inspired by Xonix and Qix. The player 
 
 ## Current Phase
 
-This repository is in the movement foundation milestone. The current build includes:
+This repository is in the territory capture milestone. The current build includes:
 
 - a grid-based playfield model
 - a fixed safe boundary start position
 - keyboard movement with Arrow keys and WASD
 - one key press keeps movement active until redirected or blocked
 - active trail creation while moving from safe territory into hidden territory
+- territory capture resolution using a grid-based flood fill
+- reveal percentage tracking with a temporary level-complete state at 75%
 
 The current build still does not implement:
 
-- territory capture resolution
 - enemy behavior
 - life loss
 - scoring
-- level progression
+- multi-level progression
 - production asset loading pipelines
 
 ## Early Gameplay Goals
@@ -45,6 +46,7 @@ The current build still does not implement:
 - Support safe traversal on revealed boundaries
 - Let the otter create risky paths through hidden territory
 - Reveal image regions after successful enclosure
+- Complete the level when revealed area reaches the target threshold
 - Give enemy behavior clear territory ownership rules
 
 ## Non-Goals For This Step

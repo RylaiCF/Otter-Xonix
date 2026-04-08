@@ -56,6 +56,25 @@ export function setCellState(playfield, x, y, state) {
   return true;
 }
 
+export function setCellsState(playfield, cells, state) {
+  const changedCells = [];
+
+  cells.forEach(({ x, y }) => {
+    if (!isInsideGrid(x, y)) {
+      return;
+    }
+
+    if (playfield.cells[y][x] === state) {
+      return;
+    }
+
+    playfield.cells[y][x] = state;
+    changedCells.push({ x, y });
+  });
+
+  return changedCells;
+}
+
 export function isSafeState(state) {
   return SAFE_STATES.has(state);
 }
@@ -70,4 +89,28 @@ export function clearTrail(playfield, trailCells) {
       setCellState(playfield, x, y, CELL_STATES.HIDDEN);
     }
   });
+}
+
+export function getRevealStats(playfield) {
+  let totalRevealableCells = 0;
+  let revealedCells = 0;
+
+  for (let y = 1; y < playfield.height - 1; y += 1) {
+    for (let x = 1; x < playfield.width - 1; x += 1) {
+      totalRevealableCells += 1;
+
+      if (playfield.cells[y][x] === CELL_STATES.REVEALED) {
+        revealedCells += 1;
+      }
+    }
+  }
+
+  const percent =
+    totalRevealableCells === 0 ? 0 : (revealedCells / totalRevealableCells) * 100;
+
+  return {
+    revealedCells,
+    totalRevealableCells,
+    percent,
+  };
 }

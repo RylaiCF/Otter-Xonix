@@ -23,14 +23,32 @@ export function createDebugRenderer(scene) {
       lineSpacing: 4,
     })
     .setDepth(2);
+  const levelCompleteText = scene.add
+    .text(scene.scale.width / 2, scene.scale.height / 2, '', {
+      fontFamily: 'Georgia, Times New Roman, serif',
+      fontSize: '42px',
+      color: '#f7f3e6',
+      align: 'center',
+      lineSpacing: 12,
+    })
+    .setDepth(3)
+    .setOrigin(0.5)
+    .setVisible(false);
 
-  return { graphics, debugText };
+  return { graphics, debugText, levelCompleteText };
 }
 
-export function renderDebugScene(renderer, playfield, player) {
-  const { graphics, debugText } = renderer;
+export function renderDebugScene(renderer, playfield, player, sceneState = {}) {
+  const { graphics, debugText, levelCompleteText } = renderer;
   const boardWidth = GRID_WIDTH * CELL_SIZE;
   const boardHeight = GRID_HEIGHT * CELL_SIZE;
+  const revealStats = sceneState.revealStats ?? {
+    revealedCells: 0,
+    totalRevealableCells: 0,
+    percent: 0,
+  };
+  const lastCaptureSummary = sceneState.lastCaptureSummary;
+  const captureTargetPercent = sceneState.captureTargetPercent ?? 75;
 
   graphics.clear();
   graphics.fillStyle(0x081313, 1);
@@ -50,9 +68,9 @@ export function renderDebugScene(renderer, playfield, player) {
   graphics.strokeRect(1, 1, boardWidth - 2, boardHeight - 2);
 
   graphics.fillStyle(0x061011, 0.86);
-  graphics.fillRoundedRect(8, 8, 292, 94, 12);
+  graphics.fillRoundedRect(8, 8, 332, 142, 12);
   graphics.lineStyle(1, 0xa8d2c2, 0.45);
-  graphics.strokeRoundedRect(8, 8, 292, 94, 12);
+  graphics.strokeRoundedRect(8, 8, 332, 142, 12);
 
   graphics.fillStyle(0xd96c6c, 1);
   graphics.fillCircle(
@@ -66,5 +84,34 @@ export function renderDebugScene(renderer, playfield, player) {
     `State: ${getCellState(playfield, player.x, player.y)}`,
     `Trail active: ${player.isTrailActive ? 'yes' : 'no'}`,
     `Trail length: ${player.trailCells.length}`,
+    `Reveal: ${formatPercent(revealStats.percent)} (${revealStats.revealedCells}/${revealStats.totalRevealableCells})`,
+    `Target: ${captureTargetPercent}%`,
+    `Last capture: ${formatLastCapture(lastCaptureSummary)}`,
   ]);
+
+  if (sceneState.levelComplete) {
+    graphics.fillStyle(0x061011, 0.72);
+    graphics.fillRoundedRect(280, 280, 464, 168, 20);
+    graphics.lineStyle(2, 0xcfe9d8, 0.5);
+    graphics.strokeRoundedRect(280, 280, 464, 168, 20);
+    levelCompleteText.setText(
+      `Level Complete\n${formatPercent(revealStats.percent)} revealed`,
+    );
+    levelCompleteText.setVisible(true);
+    return;
+  }
+
+  levelCompleteText.setVisible(false);
+}
+
+function formatPercent(percent) {
+  return `${percent.toFixed(1)}%`;
+}
+
+function formatLastCapture(lastCaptureSummary) {
+  if (!lastCaptureSummary) {
+    return 'none';
+  }
+
+  return `trail ${lastCaptureSummary.trailCells}, area ${lastCaptureSummary.capturedCells}`;
 }

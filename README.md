@@ -1,14 +1,15 @@
 # Otter Xonix
 
-Otter Xonix is a desktop-only browser game project inspired by Xonix and Qix. This repository currently contains a Vite-powered vanilla JavaScript app, Phaser 3 wired into a fixed `1024x768` game shell, early gameplay movement foundations, and the project documentation needed to guide future implementation.
+Otter Xonix is a desktop-only browser game project inspired by Xonix and Qix. This repository currently contains a Vite-powered vanilla JavaScript app, Phaser 3 wired into a fixed `1024x768` game shell, an active territory-capture gameplay foundation, and the project documentation needed to guide future implementation.
 
 ## Current Status
 
 - Vite vanilla JavaScript scaffold is installed
 - Phaser 3 is installed and mounted into the app
 - The running app shows a grid-based gameplay debug scene
-- Keyboard movement and active trail creation are implemented for milestone 2
+- Keyboard movement, trail closure, and territory capture are implemented through milestone 3
 - One direction key press keeps the otter moving until redirected or blocked
+- Reveal progress updates after successful captures and drives a temporary level-complete state
 - Documentation and contributor guidance are in place
 
 ## Tech Stack

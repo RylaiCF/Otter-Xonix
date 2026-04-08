@@ -71,7 +71,7 @@ export function stepPlayer(player, playfield, inputState) {
   if (!directionName) {
     player.currentDirection = null;
     player.queuedDirection = null;
-    return { moved: false, trailResolved: false };
+    return { moved: false, trailClosed: false, closedTrailCells: [] };
   }
 
   const direction = DIRECTIONS[directionName];
@@ -86,13 +86,14 @@ export function stepPlayer(player, playfield, inputState) {
 
   if (isSafeState(nextState)) {
     if (player.isTrailActive) {
-      clearTrail(playfield, player.trailCells);
-      player.trailCells = [];
-      player.isTrailActive = false;
-      return { moved: true, trailResolved: true };
+      return {
+        moved: true,
+        trailClosed: true,
+        closedTrailCells: [...player.trailCells],
+      };
     }
 
-    return { moved: true, trailResolved: false };
+    return { moved: true, trailClosed: false, closedTrailCells: [] };
   }
 
   if (nextState === CELL_STATES.HIDDEN) {
@@ -101,7 +102,17 @@ export function stepPlayer(player, playfield, inputState) {
     player.isTrailActive = true;
   }
 
-  return { moved: true, trailResolved: false };
+  return { moved: true, trailClosed: false, closedTrailCells: [] };
+}
+
+export function resetPlayerTrail(player) {
+  player.trailCells = [];
+  player.isTrailActive = false;
+}
+
+export function clearPlayerTrail(playfield, player) {
+  clearTrail(playfield, player.trailCells);
+  resetPlayerTrail(player);
 }
 
 function resolveDirection(player, playfield) {

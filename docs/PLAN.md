@@ -36,13 +36,15 @@ Establish the playfield model and the otter's movement rules across revealed and
 - Movement rules for safe travel versus risky traversal are explicit and testable.
 
 ### 3. Territory Capture
-**Status:** Planned
+**Status:** In Progress
 
 Implement enclosure detection and convert completed captures into revealed image space.
 
 - Closed paths are detected without ambiguous edge handling.
 - Captured territory is resolved into revealed area consistently.
 - Failed or interrupted capture attempts reset cleanly.
+- Reveal percentage is tracked against non-boundary cells.
+- A temporary level-complete state triggers at 75% revealed area.
 
 ### 4. Enemies And Life Loss
 **Status:** Planned

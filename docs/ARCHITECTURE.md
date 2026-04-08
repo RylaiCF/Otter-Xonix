@@ -13,6 +13,7 @@ The project is a front-end-only Phaser application served by Vite. There is no b
 - `src/game/createGame.js` creates and manages the Phaser game instance
 - `src/game/playfield.js` defines the grid model and cell-state helpers
 - `src/game/player.js` owns player input state and step-based movement rules
+- `src/game/territoryCapture.js` owns pure flood-fill territory resolution and reveal progress calculation
 - `src/game/debugRenderer.js` draws the board and debug overlay
 - `src/game/scenes/GameScene.js` composes the playfield, movement loop, and debug rendering
 
@@ -32,11 +33,13 @@ As gameplay is added, keep code grouped by behavior instead of by abstract engin
 
 ## Current Gameplay Structure
 
-Milestone 2 uses a grid-first architecture intended to support territory capture next.
+Milestone 3 keeps the grid-first architecture and resolves territory capture in scene-coordinated steps.
 
 - The playfield uses explicit cell states for hidden, revealed, boundary, and active trail space.
 - The scene advances the otter in fixed time steps instead of free movement.
-- Trail cleanup is temporary and does not yet resolve captured territory.
+- Player movement reports closed trails without owning flood-fill resolution.
+- Territory capture runs as a pure hidden-component analysis so enemy-aware rules can replace the preservation heuristic later.
+- Reveal progress and the temporary level-complete state live in `GameScene` and the debug overlay.
 
 ## Guardrails
 
