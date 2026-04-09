@@ -26,30 +26,34 @@ const LEGAL_STATES_BY_KIND = {
   [ENEMY_KINDS.CHICKEN]: new Set([CELL_STATES.REVEALED, CELL_STATES.BOUNDARY]),
 };
 
-const ENEMY_DEFINITIONS = [
-  {
-    id: 'ferret-1',
-    kind: ENEMY_KINDS.FERRET,
-    spawn: { x: 32, y: 24, direction: 'right' },
-  },
-  {
-    id: 'chicken-1',
-    kind: ENEMY_KINDS.CHICKEN,
-    // Use the boundary row so the chicken starts on legal territory immediately.
-    spawn: { x: 32, y: 0, direction: 'right' },
-  },
+const FERRET_SPAWNS = [
+  { x: 32, y: 24, direction: 'right' },
+  { x: 18, y: 16, direction: 'down' },
+  { x: 45, y: 30, direction: 'left' },
 ];
 
-export function createEnemyRoster() {
-  return ENEMY_DEFINITIONS.map((definition) => ({
-    id: definition.id,
-    kind: definition.kind,
-    x: definition.spawn.x,
-    y: definition.spawn.y,
-    currentDirection: definition.spawn.direction,
-    directionPriority: rotateDirectionPriority(definition.spawn.direction),
-    spawn: { ...definition.spawn },
-  }));
+const CHICKEN_SPAWNS = [
+  // Use boundary routes so each chicken starts on legal revealed territory immediately.
+  { x: 32, y: 0, direction: 'right' },
+  { x: 63, y: 22, direction: 'down' },
+  { x: 0, y: 26, direction: 'up' },
+];
+
+export function createEnemyRoster(levelConfig) {
+  const ferrets = buildEnemyGroup(
+    ENEMY_KINDS.FERRET,
+    levelConfig?.ferretCount ?? 0,
+    levelConfig?.ferretSpeed ?? 1,
+    FERRET_SPAWNS,
+  );
+  const chickens = buildEnemyGroup(
+    ENEMY_KINDS.CHICKEN,
+    levelConfig?.chickenCount ?? 0,
+    levelConfig?.chickenSpeed ?? 1,
+    CHICKEN_SPAWNS,
+  );
+
+  return [...ferrets, ...chickens];
 }
 
 export function resetEnemies(enemies) {
@@ -57,6 +61,8 @@ export function resetEnemies(enemies) {
     enemy.x = enemy.spawn.x;
     enemy.y = enemy.spawn.y;
     enemy.currentDirection = enemy.spawn.direction;
+    enemy.directionPriority = rotateDirectionPriority(enemy.spawn.direction);
+    enemy.stepProgress = 0;
   });
 
   return enemies;
@@ -66,18 +72,24 @@ export function stepEnemies(enemies, playfield) {
   let moved = false;
 
   enemies.forEach((enemy) => {
-    const nextDirection = resolveEnemyDirection(enemy, playfield);
+    enemy.stepProgress += enemy.speed;
 
-    if (!nextDirection) {
-      enemy.currentDirection = null;
-      return;
+    while (enemy.stepProgress >= 1) {
+      const nextDirection = resolveEnemyDirection(enemy, playfield);
+      enemy.stepProgress -= 1;
+
+      if (!nextDirection) {
+        enemy.currentDirection = null;
+        enemy.stepProgress = 0;
+        return;
+      }
+
+      const direction = DIRECTIONS[nextDirection];
+      enemy.currentDirection = nextDirection;
+      enemy.x += direction.dx;
+      enemy.y += direction.dy;
+      moved = true;
     }
-
-    const direction = DIRECTIONS[nextDirection];
-    enemy.currentDirection = nextDirection;
-    enemy.x += direction.dx;
-    enemy.y += direction.dy;
-    moved = true;
   });
 
   return { moved };
@@ -158,4 +170,26 @@ function rotateDirectionPriority(startDirection) {
     ...DIRECTION_PRIORITY.slice(startIndex),
     ...DIRECTION_PRIORITY.slice(0, startIndex),
   ];
+}
+
+function buildEnemyGroup(kind, count, speed, spawnPresets) {
+  const enemies = [];
+
+  for (let index = 0; index < count; index += 1) {
+    const spawn = spawnPresets[index % spawnPresets.length];
+
+    enemies.push({
+      id: `${kind}-${index + 1}`,
+      kind,
+      x: spawn.x,
+      y: spawn.y,
+      currentDirection: spawn.direction,
+      directionPriority: rotateDirectionPriority(spawn.direction),
+      spawn: { ...spawn },
+      speed,
+      stepProgress: 0,
+    });
+  }
+
+  return enemies;
 }

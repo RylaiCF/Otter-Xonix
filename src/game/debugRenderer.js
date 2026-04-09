@@ -7,10 +7,10 @@ import {
 } from './playfield.js';
 
 const CELL_COLORS = {
-  [CELL_STATES.HIDDEN]: 0x122a2d,
-  [CELL_STATES.REVEALED]: 0x4b8f80,
-  [CELL_STATES.BOUNDARY]: 0x9fd8bf,
-  [CELL_STATES.ACTIVE_TRAIL]: 0xffb84d,
+  [CELL_STATES.HIDDEN]: { color: 0x081313, alpha: 0.88 },
+  [CELL_STATES.REVEALED]: { color: 0xe8f5ee, alpha: 0.08 },
+  [CELL_STATES.BOUNDARY]: { color: 0x9fd8bf, alpha: 0.86 },
+  [CELL_STATES.ACTIVE_TRAIL]: { color: 0xffb84d, alpha: 1 },
 };
 
 export function createDebugRenderer(scene) {
@@ -52,17 +52,25 @@ export function renderDebugScene(renderer, playfield, player, sceneState = {}) {
   const lastDeathSummary = sceneState.lastDeathSummary;
   const captureTargetPercent = sceneState.captureTargetPercent ?? 75;
   const lives = sceneState.lives ?? 0;
+  const levelNumber = sceneState.levelNumber ?? 1;
+  const totalLevels = sceneState.totalLevels ?? 1;
+  const levelLabel = sceneState.levelLabel ?? `Level ${levelNumber}`;
+  const transitionSummary = sceneState.transitionSummary ?? null;
 
   graphics.clear();
-  graphics.fillStyle(0x081313, 1);
+  graphics.fillStyle(0x081313, 0.12);
   graphics.fillRect(0, 0, boardWidth, boardHeight);
 
   for (let y = 0; y < GRID_HEIGHT; y += 1) {
     for (let x = 0; x < GRID_WIDTH; x += 1) {
       const state = getCellState(playfield, x, y);
-      const color = CELL_COLORS[state] ?? 0xff00ff;
+      const style = CELL_COLORS[state];
 
-      graphics.fillStyle(color, 1);
+      if (!style || style.alpha <= 0) {
+        continue;
+      }
+
+      graphics.fillStyle(style.color, style.alpha);
       graphics.fillRect(x * CELL_SIZE, y * CELL_SIZE, CELL_SIZE - 1, CELL_SIZE - 1);
     }
   }
@@ -87,6 +95,7 @@ export function renderDebugScene(renderer, playfield, player, sceneState = {}) {
   );
 
   debugText.setText([
+    `${levelLabel} (${levelNumber}/${totalLevels})`,
     `Lives: ${lives}`,
     `Cell: ${player.x}, ${player.y}`,
     `State: ${getCellState(playfield, player.x, player.y)}`,
@@ -104,9 +113,7 @@ export function renderDebugScene(renderer, playfield, player, sceneState = {}) {
     graphics.fillRoundedRect(280, 280, 464, 168, 20);
     graphics.lineStyle(2, 0xcfe9d8, 0.5);
     graphics.strokeRoundedRect(280, 280, 464, 168, 20);
-    levelCompleteText.setText(
-      `Level Complete\n${formatPercent(revealStats.percent)} revealed`,
-    );
+    levelCompleteText.setText(buildLevelCompleteCopy(levelNumber, revealStats, transitionSummary));
     levelCompleteText.setVisible(true);
     return;
   }
@@ -169,4 +176,23 @@ function drawEnemy(graphics, enemy) {
     CELL_SIZE * 0.56,
     CELL_SIZE * 0.56,
   );
+}
+
+function buildLevelCompleteCopy(levelNumber, revealStats, transitionSummary) {
+  if (!transitionSummary) {
+    return `Level ${levelNumber} Complete\n${formatPercent(revealStats.percent)} revealed`;
+  }
+
+  const lifeCopy = transitionSummary.bonusAwarded
+    ? `+1 life -> ${transitionSummary.nextLives}`
+    : `Lives stay at ${transitionSummary.nextLives}`;
+  const nextCopy = transitionSummary.isFinal
+    ? 'Preparing final win flow'
+    : `Next: Level ${transitionSummary.nextLevelNumber}`;
+
+  return [
+    `Level ${levelNumber} Complete`,
+    `${formatPercent(revealStats.percent)} revealed`,
+    `${lifeCopy}  |  ${nextCopy}`,
+  ].join('\n');
 }

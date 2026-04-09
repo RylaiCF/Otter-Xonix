@@ -6,13 +6,15 @@ Otter Xonix is a desktop-only browser game project inspired by Xonix and Qix. Th
 
 - Vite vanilla JavaScript scaffold is installed
 - Phaser 3 is installed and mounted into the app
-- The running app shows a grid-based gameplay debug scene
+- The running app shows a grid-based gameplay debug scene with revealable level art
 - Keyboard movement, trail closure, and territory capture are implemented through milestone 3
-- Milestone 4 enemy movement, life loss, and Game Over flow are implemented in the current debug build
+- Milestone 5 multi-level progression is implemented in the current debug build
 - One direction key press keeps the otter moving until redirected or blocked
-- Reveal progress updates after successful captures and drives a temporary level-complete state
+- Reveal progress updates after successful captures and drives a 5-level sequential run
 - Ferrets stay in hidden space while chickens patrol revealed space and the safe boundary
-- Runs start from a temporary BootScene menu and return there on Game Over
+- Each level loads a different temporary JPG background from `public/levels/`
+- Lives persist across the run, completed levels grant a bonus life up to 5, and level 5 ends in a temporary win flow
+- Runs start from a temporary BootScene menu and return there on Game Over or final victory
 - Documentation and contributor guidance are in place
 
 ## Tech Stack

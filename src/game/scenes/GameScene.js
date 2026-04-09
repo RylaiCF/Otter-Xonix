@@ -8,6 +8,14 @@ import {
   stepEnemies,
 } from '../enemies.js';
 import {
+  getLevelConfig,
+  getNextLevelIndex,
+  getTotalLevelCount,
+  LEVEL_COMPLETE_DELAY_MS,
+  MAX_RUN_LIVES,
+  normalizeRunState,
+} from '../levels.js';
+import {
   STEP_INTERVAL,
   applyKeyState,
   clearPlayerTrail,
@@ -24,10 +32,7 @@ import {
   getRevealStats,
   setCellsState,
 } from '../playfield.js';
-import {
-  LEVEL_REVEAL_TARGET_PERCENT,
-  resolveTerritoryCapture,
-} from '../territoryCapture.js';
+import { resolveTerritoryCapture } from '../territoryCapture.js';
 
 export class GameScene extends Phaser.Scene {
   constructor() {
@@ -40,24 +45,35 @@ export class GameScene extends Phaser.Scene {
     this.lastCaptureSummary = null;
     this.keyDownHandler = null;
     this.keyUpHandler = null;
+    this.runState = null;
+    this.activeLevel = null;
+    this.backgroundImage = null;
+    this.transitionEvent = null;
+    this.transitionSummary = null;
   }
 
-  create() {
+  create(data = {}) {
+    this.runState = normalizeRunState(data);
+    this.activeLevel = getLevelConfig(this.runState.levelIndex);
+
     this.cameras.main.setBackgroundColor('#081313');
 
     this.playfield = createPlayfield();
     this.player = createPlayerState();
-    this.enemies = createEnemyRoster();
+    this.enemies = createEnemyRoster(this.activeLevel);
     this.inputState = createInputState();
+    this.createBackgroundImage();
     this.renderer = createDebugRenderer(this);
     this.revealStats = getRevealStats(this.playfield);
-    this.captureTargetPercent = LEVEL_REVEAL_TARGET_PERCENT;
+    this.captureTargetPercent = this.activeLevel.revealTargetPercent;
     this.nextStepAt = this.time.now + STEP_INTERVAL;
-    this.lives = 3;
+    this.lives = this.runState.lives;
     this.gameOver = false;
     this.levelComplete = false;
     this.lastDeathSummary = null;
     this.lastCaptureSummary = null;
+    this.transitionSummary = null;
+    this.clearPendingTransition();
 
     this.registerKeyboardInput();
     this.refreshDebugView();
@@ -121,6 +137,7 @@ export class GameScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.input.keyboard.off('keydown', this.keyDownHandler);
       this.input.keyboard.off('keyup', this.keyUpHandler);
+      this.clearPendingTransition();
     });
   }
 
@@ -136,11 +153,18 @@ export class GameScene extends Phaser.Scene {
         cellState: getCellState(this.playfield, enemy.x, enemy.y),
         id: enemy.id,
         kind: enemy.kind,
+        speed: enemy.speed,
         x: enemy.x,
         y: enemy.y,
         currentDirection: enemy.currentDirection,
       })),
       gameOver: this.gameOver,
+      level: {
+        id: this.activeLevel.id,
+        index: this.activeLevel.index,
+        label: this.activeLevel.label,
+        total: getTotalLevelCount(),
+      },
       lives: this.lives,
       lastDeathSummary: this.lastDeathSummary,
       levelComplete: this.levelComplete,
@@ -185,6 +209,7 @@ export class GameScene extends Phaser.Scene {
     if (captureResult.levelComplete) {
       this.levelComplete = true;
       this.stopPlayerMotion();
+      this.scheduleLevelTransition();
     }
   }
 
@@ -205,8 +230,9 @@ export class GameScene extends Phaser.Scene {
     if (this.lives <= 0) {
       this.gameOver = true;
       this.scene.start('BootScene', {
-        gameOver: true,
+        mode: 'gameOver',
         lastDeathReason: this.lastDeathSummary.reason,
+        levelNumber: this.activeLevel.index + 1,
         revealPercent: this.revealStats.percent,
       });
       return;
@@ -227,12 +253,64 @@ export class GameScene extends Phaser.Scene {
       enemies: this.enemies,
       gameOver: this.gameOver,
       lastDeathSummary: this.lastDeathSummary,
+      levelLabel: this.activeLevel.label,
+      levelNumber: this.activeLevel.index + 1,
       levelComplete: this.levelComplete,
       lastCaptureSummary: this.lastCaptureSummary,
       lives: this.lives,
       revealStats: this.revealStats,
+      totalLevels: getTotalLevelCount(),
+      transitionSummary: this.transitionSummary,
     });
     this.updateDebugSnapshot();
+  }
+
+  createBackgroundImage() {
+    this.backgroundImage = this.add
+      .image(this.scale.width / 2, this.scale.height / 2, this.activeLevel.backgroundKey)
+      .setDepth(-2);
+
+    fitImageToViewport(this.backgroundImage, this.scale.width, this.scale.height);
+  }
+
+  scheduleLevelTransition() {
+    const nextLevelIndex = getNextLevelIndex(this.runState.levelIndex);
+    const nextLives = Math.min(this.lives + 1, MAX_RUN_LIVES);
+
+    this.transitionSummary = {
+      bonusAwarded: nextLives > this.lives,
+      isFinal: nextLevelIndex === null,
+      nextLevelIndex,
+      nextLevelNumber: nextLevelIndex === null ? null : nextLevelIndex + 1,
+      nextLives,
+    };
+    this.refreshDebugView();
+
+    this.transitionEvent = this.time.delayedCall(LEVEL_COMPLETE_DELAY_MS, () => {
+      const completedLevels = this.runState.completedLevels + 1;
+
+      if (nextLevelIndex === null) {
+        this.scene.start('BootScene', {
+          mode: 'victory',
+          livesRemaining: nextLives,
+          revealPercent: this.revealStats.percent,
+        });
+        return;
+      }
+
+      this.scene.start('GameScene', {
+        completedLevels,
+        levelIndex: nextLevelIndex,
+        lives: nextLives,
+      });
+    });
+  }
+
+  clearPendingTransition() {
+    if (this.transitionEvent) {
+      this.transitionEvent.remove(false);
+      this.transitionEvent = null;
+    }
   }
 }
 
@@ -246,4 +324,21 @@ function resolveDeathReason(collisionResult) {
   }
 
   return 'direct collision';
+}
+
+function fitImageToViewport(image, viewportWidth, viewportHeight) {
+  const sourceImage = image.texture.getSourceImage();
+
+  if (!sourceImage?.width || !sourceImage?.height) {
+    image.setDisplaySize(viewportWidth, viewportHeight);
+    return;
+  }
+
+  const scale = Math.max(
+    viewportWidth / sourceImage.width,
+    viewportHeight / sourceImage.height,
+  );
+
+  image.setScale(scale);
+  image.setPosition(viewportWidth / 2, viewportHeight / 2);
 }

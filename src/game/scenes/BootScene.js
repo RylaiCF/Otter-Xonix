@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { createFreshRunState, getTotalLevelCount, LEVELS } from '../levels.js';
 
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -6,19 +7,24 @@ export class BootScene extends Phaser.Scene {
     this.startHandler = null;
   }
 
+  preload() {
+    LEVELS.forEach((level) => {
+      if (this.textures.exists(level.backgroundKey)) {
+        return;
+      }
+
+      this.load.image(level.backgroundKey, level.backgroundImage);
+    });
+  }
+
   create(data = {}) {
     const { width, height } = this.scale;
     const frameInset = 36;
-    const showGameOver = data.gameOver === true;
-    const subtitle = showGameOver
-      ? 'Game over: the ferrets and chickens won this round.'
-      : 'Milestone 4 debug menu';
-    const centerCopy = showGameOver
-      ? `Revealed before defeat: ${formatPercent(data.revealPercent ?? 0)}\nLast life lost to ${data.lastDeathReason ?? 'enemy contact'}.`
-      : 'Deterministic enemies, life loss, and debug-friendly territory rules are now playable.';
-    const footerCopy = showGameOver
-      ? 'Press Enter or Space to start a new run'
-      : 'Press Enter or Space to start';
+    const menuContent = buildMenuContent(data, getTotalLevelCount());
+    const subtitle = menuContent.subtitle;
+    const centerCopy = menuContent.centerCopy;
+    const footerCopy = menuContent.footerCopy;
+    updateMenuDebugSnapshot(data);
 
     this.cameras.main.setBackgroundColor('#102625');
 
@@ -90,7 +96,7 @@ export class BootScene extends Phaser.Scene {
       132,
       540,
       [
-        'Otter reveals sections of level images.',
+        'Otter reveals sections of level images across five levels.',
         'Ferrets move only through hidden territory.',
         'Chickens move through revealed territory and the safe boundary.',
         'A hit on the otter or an unfinished trail costs one life.',
@@ -121,7 +127,7 @@ export class BootScene extends Phaser.Scene {
         return;
       }
 
-      this.scene.start('GameScene');
+      this.scene.start('GameScene', createFreshRunState());
     };
 
     this.input.keyboard.on('keydown', this.startHandler);
@@ -133,4 +139,53 @@ export class BootScene extends Phaser.Scene {
 
 function formatPercent(percent) {
   return `${percent.toFixed(1)}%`;
+}
+
+function buildMenuContent(data, totalLevels) {
+  if (data.mode === 'victory') {
+    return {
+      subtitle: 'Victory: the full river run is complete.',
+      centerCopy: [
+        `You cleared all ${totalLevels} levels.`,
+        `Lives remaining: ${data.livesRemaining ?? 1}.`,
+        `Final reveal: ${formatPercent(data.revealPercent ?? 0)}.`,
+      ].join('\n'),
+      footerCopy: 'Press Enter or Space to start a new run',
+    };
+  }
+
+  if (data.mode === 'gameOver') {
+    return {
+      subtitle: 'Game over: the ferrets and chickens won this run.',
+      centerCopy: [
+        `Reached level ${data.levelNumber ?? 1} of ${totalLevels}.`,
+        `Revealed before defeat: ${formatPercent(data.revealPercent ?? 0)}.`,
+        `Last life lost to ${data.lastDeathReason ?? 'enemy contact'}.`,
+      ].join('\n'),
+      footerCopy: 'Press Enter or Space to start a new run',
+    };
+  }
+
+  return {
+    subtitle: 'Milestone 5 debug menu',
+    centerCopy: [
+      'Five sequential levels are now playable.',
+      'Lives persist across the run and completed levels grant +1 life up to 5.',
+      'Press start to load level 1 and reveal 75% of each background.',
+    ].join('\n'),
+    footerCopy: 'Press Enter or Space to start the 5-level run',
+  };
+}
+
+function updateMenuDebugSnapshot(data) {
+  if (typeof window === 'undefined') {
+    return;
+  }
+
+  window.__otterXonixMenuState = {
+    levelNumber: data.levelNumber ?? null,
+    livesRemaining: data.livesRemaining ?? null,
+    mode: data.mode ?? 'menu',
+    revealPercent: data.revealPercent ?? null,
+  };
 }

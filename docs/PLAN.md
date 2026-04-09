@@ -56,13 +56,13 @@ Add enemies and define failure conditions around unsafe movement and territory o
 - Life loss rules are clear when the otter or active trail is hit.
 
 ### 5. Level Progression
-**Status:** Planned
+**Status:** In Progress
 
 Define level completion, level loading, and progression across multiple reveal targets.
 
-- Each level has a clear completion rule tied to reveal progress.
-- Level assets load from the intended public asset structure.
-- Restart, completion, and next-level flow are predictable.
+- A centralized config drives 5 ordered levels with unique backgrounds and per-level enemy tuning.
+- Each level completes at the configured reveal target and transitions predictably to the next level.
+- Level 5 ends in a temporary win flow while Game Over still returns to the main menu.
 
 ### 6. HUD And Cumulative Timer
 **Status:** Planned
