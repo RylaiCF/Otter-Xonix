@@ -3,11 +3,22 @@ import Phaser from 'phaser';
 export class BootScene extends Phaser.Scene {
   constructor() {
     super('BootScene');
+    this.startHandler = null;
   }
 
-  create() {
+  create(data = {}) {
     const { width, height } = this.scale;
     const frameInset = 36;
+    const showGameOver = data.gameOver === true;
+    const subtitle = showGameOver
+      ? 'Game over: the ferrets and chickens won this round.'
+      : 'Milestone 4 debug menu';
+    const centerCopy = showGameOver
+      ? `Revealed before defeat: ${formatPercent(data.revealPercent ?? 0)}\nLast life lost to ${data.lastDeathReason ?? 'enemy contact'}.`
+      : 'Deterministic enemies, life loss, and debug-friendly territory rules are now playable.';
+    const footerCopy = showGameOver
+      ? 'Press Enter or Space to start a new run'
+      : 'Press Enter or Space to start';
 
     this.cameras.main.setBackgroundColor('#102625');
 
@@ -44,7 +55,7 @@ export class BootScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     this.add
-      .text(width / 2, 220, 'Phaser bootstrap shell', {
+      .text(width / 2, 220, subtitle, {
         fontFamily: 'Trebuchet MS, Arial, sans-serif',
         fontSize: '20px',
         color: '#9ad1b4',
@@ -56,7 +67,7 @@ export class BootScene extends Phaser.Scene {
       .text(
         width / 2,
         286,
-        'A fixed-size canvas is ready.\nGameplay systems, level reveal logic, and enemy behavior come later.',
+        centerCopy,
         {
           fontFamily: 'Trebuchet MS, Arial, sans-serif',
           fontSize: '24px',
@@ -81,8 +92,8 @@ export class BootScene extends Phaser.Scene {
       [
         'Otter reveals sections of level images.',
         'Ferrets move only through hidden territory.',
-        'Chickens move only through revealed territory.',
-        'Desktop keyboard controls at 1024x768.',
+        'Chickens move through revealed territory and the safe boundary.',
+        'A hit on the otter or an unfinished trail costs one life.',
       ],
       {
         fontFamily: 'Trebuchet MS, Arial, sans-serif',
@@ -93,12 +104,33 @@ export class BootScene extends Phaser.Scene {
     );
 
     this.add
-      .text(width / 2, height - 58, 'Bootstrap build only', {
+      .text(width / 2, height - 58, footerCopy, {
         fontFamily: 'Trebuchet MS, Arial, sans-serif',
         fontSize: '18px',
         color: '#8fc5ae',
         letterSpacing: 1,
       })
       .setOrigin(0.5);
+
+    this.registerStartInput();
   }
+
+  registerStartInput() {
+    this.startHandler = (event) => {
+      if (event.code !== 'Enter' && event.code !== 'Space') {
+        return;
+      }
+
+      this.scene.start('GameScene');
+    };
+
+    this.input.keyboard.on('keydown', this.startHandler);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.input.keyboard.off('keydown', this.startHandler);
+    });
+  }
+}
+
+function formatPercent(percent) {
+  return `${percent.toFixed(1)}%`;
 }

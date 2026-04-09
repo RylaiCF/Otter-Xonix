@@ -9,7 +9,7 @@ Otter Xonix is a 2D territory-reveal game inspired by Xonix and Qix. The player 
 - The otter is the player avatar
 - Level progress is communicated by revealing artwork
 - Ferrets move only in hidden territory
-- Chickens move only in revealed territory
+- Chickens move only in revealed territory and along the safe boundary
 - The game is desktop-only and keyboard-controlled
 - The game runs at a fixed resolution of `1024x768`
 - All UI text is English
@@ -22,7 +22,7 @@ Otter Xonix is a 2D territory-reveal game inspired by Xonix and Qix. The player 
 
 ## Current Phase
 
-This repository is in the territory capture milestone. The current build includes:
+This repository is in the enemies and life-loss milestone. The current build includes:
 
 - a grid-based playfield model
 - a fixed safe boundary start position
@@ -31,11 +31,12 @@ This repository is in the territory capture milestone. The current build include
 - active trail creation while moving from safe territory into hidden territory
 - territory capture resolution using a grid-based flood fill
 - reveal percentage tracking with a temporary level-complete state at 75%
+- one ferret that stays in hidden territory
+- one chicken that stays in revealed territory and along the safe boundary
+- a 3-life run state with respawn and Game Over flow through the temporary menu
 
 The current build still does not implement:
 
-- enemy behavior
-- life loss
 - scoring
 - multi-level progression
 - production asset loading pipelines
@@ -48,10 +49,11 @@ The current build still does not implement:
 - Reveal image regions after successful enclosure
 - Complete the level when revealed area reaches the target threshold
 - Give enemy behavior clear territory ownership rules
+- Reset the otter cleanly when an enemy hits the avatar or an unfinished trail
 
 ## Non-Goals For This Step
 
 - Full playable prototype
 - Production art or audio
-- Menus, save data, or progression systems
+- Save data or progression systems
 - Backend services of any kind

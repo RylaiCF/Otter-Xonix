@@ -7,11 +7,11 @@ app.innerHTML = `
   <div class="app-shell">
     <header class="app-shell__header">
       <div>
-        <p class="app-shell__eyebrow">Portfolio-grade browser game bootstrap</p>
+        <p class="app-shell__eyebrow">Portfolio-grade browser game prototype</p>
         <h1>Otter Xonix</h1>
       </div>
       <p class="app-shell__status">
-        Milestone 2 debug build: grid movement, safe boundary travel, and active trail creation.
+        Milestone 4 debug build: deterministic enemies, three lives, and Game Over flow.
       </p>
     </header>
 

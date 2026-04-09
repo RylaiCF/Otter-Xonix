@@ -42,13 +42,16 @@ export function renderDebugScene(renderer, playfield, player, sceneState = {}) {
   const { graphics, debugText, levelCompleteText } = renderer;
   const boardWidth = GRID_WIDTH * CELL_SIZE;
   const boardHeight = GRID_HEIGHT * CELL_SIZE;
+  const enemies = sceneState.enemies ?? [];
   const revealStats = sceneState.revealStats ?? {
     revealedCells: 0,
     totalRevealableCells: 0,
     percent: 0,
   };
   const lastCaptureSummary = sceneState.lastCaptureSummary;
+  const lastDeathSummary = sceneState.lastDeathSummary;
   const captureTargetPercent = sceneState.captureTargetPercent ?? 75;
+  const lives = sceneState.lives ?? 0;
 
   graphics.clear();
   graphics.fillStyle(0x081313, 1);
@@ -68,9 +71,13 @@ export function renderDebugScene(renderer, playfield, player, sceneState = {}) {
   graphics.strokeRect(1, 1, boardWidth - 2, boardHeight - 2);
 
   graphics.fillStyle(0x061011, 0.86);
-  graphics.fillRoundedRect(8, 8, 332, 142, 12);
+  graphics.fillRoundedRect(8, 8, 382, 180, 12);
   graphics.lineStyle(1, 0xa8d2c2, 0.45);
-  graphics.strokeRoundedRect(8, 8, 332, 142, 12);
+  graphics.strokeRoundedRect(8, 8, 382, 180, 12);
+
+  enemies.forEach((enemy) => {
+    drawEnemy(graphics, enemy);
+  });
 
   graphics.fillStyle(0xd96c6c, 1);
   graphics.fillCircle(
@@ -80,13 +87,16 @@ export function renderDebugScene(renderer, playfield, player, sceneState = {}) {
   );
 
   debugText.setText([
+    `Lives: ${lives}`,
     `Cell: ${player.x}, ${player.y}`,
     `State: ${getCellState(playfield, player.x, player.y)}`,
     `Trail active: ${player.isTrailActive ? 'yes' : 'no'}`,
     `Trail length: ${player.trailCells.length}`,
+    `Enemies: ${formatEnemies(enemies)}`,
     `Reveal: ${formatPercent(revealStats.percent)} (${revealStats.revealedCells}/${revealStats.totalRevealableCells})`,
     `Target: ${captureTargetPercent}%`,
     `Last capture: ${formatLastCapture(lastCaptureSummary)}`,
+    `Last death: ${formatLastDeath(lastDeathSummary)}`,
   ]);
 
   if (sceneState.levelComplete) {
@@ -114,4 +124,49 @@ function formatLastCapture(lastCaptureSummary) {
   }
 
   return `trail ${lastCaptureSummary.trailCells}, area ${lastCaptureSummary.capturedCells}`;
+}
+
+function formatEnemies(enemies) {
+  if (enemies.length === 0) {
+    return 'none';
+  }
+
+  return enemies
+    .map((enemy) => `${enemy.kind} ${enemy.x},${enemy.y}`)
+    .join(' | ');
+}
+
+function formatLastDeath(lastDeathSummary) {
+  if (!lastDeathSummary) {
+    return 'none';
+  }
+
+  return `${lastDeathSummary.reason} (${lastDeathSummary.remainingLives} lives left)`;
+}
+
+function drawEnemy(graphics, enemy) {
+  const centerX = enemy.x * CELL_SIZE + CELL_SIZE / 2;
+  const centerY = enemy.y * CELL_SIZE + CELL_SIZE / 2;
+
+  if (enemy.kind === 'chicken') {
+    graphics.fillStyle(0xf0d46a, 1);
+    graphics.fillPoints(
+      [
+        { x: centerX, y: centerY - CELL_SIZE * 0.34 },
+        { x: centerX + CELL_SIZE * 0.34, y: centerY },
+        { x: centerX, y: centerY + CELL_SIZE * 0.34 },
+        { x: centerX - CELL_SIZE * 0.34, y: centerY },
+      ],
+      true,
+    );
+    return;
+  }
+
+  graphics.fillStyle(0xff7c7c, 1);
+  graphics.fillRect(
+    centerX - CELL_SIZE * 0.28,
+    centerY - CELL_SIZE * 0.28,
+    CELL_SIZE * 0.56,
+    CELL_SIZE * 0.56,
+  );
 }

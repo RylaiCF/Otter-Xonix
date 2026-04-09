@@ -36,7 +36,7 @@ Establish the playfield model and the otter's movement rules across revealed and
 - Movement rules for safe travel versus risky traversal are explicit and testable.
 
 ### 3. Territory Capture
-**Status:** In Progress
+**Status:** Done
 
 Implement enclosure detection and convert completed captures into revealed image space.
 
@@ -47,12 +47,12 @@ Implement enclosure detection and convert completed captures into revealed image
 - A temporary level-complete state triggers at 75% revealed area.
 
 ### 4. Enemies And Life Loss
-**Status:** Planned
+**Status:** Done
 
 Add enemies and define failure conditions around unsafe movement and territory ownership.
 
 - Ferrets stay constrained to hidden territory.
-- Chickens stay constrained to revealed territory.
+- Chickens stay constrained to revealed territory and the safe boundary.
 - Life loss rules are clear when the otter or active trail is hit.
 
 ### 5. Level Progression
