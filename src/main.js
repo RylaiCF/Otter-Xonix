@@ -11,7 +11,7 @@ app.innerHTML = `
         <h1>Otter Xonix</h1>
       </div>
       <p class="app-shell__status">
-        Milestone 4 debug build: deterministic enemies, three lives, and Game Over flow.
+        Milestone 6 build: gameplay HUD, five-level progression, and cumulative run timing.
       </p>
     </header>
 

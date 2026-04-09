@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { createFreshRunState, getTotalLevelCount, LEVELS } from '../levels.js';
+import { formatRunTime } from '../runTimer.js';
 
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -149,6 +150,7 @@ function buildMenuContent(data, totalLevels) {
         `You cleared all ${totalLevels} levels.`,
         `Lives remaining: ${data.livesRemaining ?? 1}.`,
         `Final reveal: ${formatPercent(data.revealPercent ?? 0)}.`,
+        `Total time: ${formatRunTime(data.totalTimeMs ?? 0)}.`,
       ].join('\n'),
       footerCopy: 'Press Enter or Space to start a new run',
     };
@@ -161,16 +163,17 @@ function buildMenuContent(data, totalLevels) {
         `Reached level ${data.levelNumber ?? 1} of ${totalLevels}.`,
         `Revealed before defeat: ${formatPercent(data.revealPercent ?? 0)}.`,
         `Last life lost to ${data.lastDeathReason ?? 'enemy contact'}.`,
+        `Total time: ${formatRunTime(data.totalTimeMs ?? 0)}.`,
       ].join('\n'),
       footerCopy: 'Press Enter or Space to start a new run',
     };
   }
 
   return {
-    subtitle: 'Milestone 5 debug menu',
+    subtitle: 'Milestone 6 prototype menu',
     centerCopy: [
       'Five sequential levels are now playable.',
-      'Lives persist across the run and completed levels grant +1 life up to 5.',
+      'A gameplay HUD tracks lives, reveal progress, level, and total run time.',
       'Press start to load level 1 and reveal 75% of each background.',
     ].join('\n'),
     footerCopy: 'Press Enter or Space to start the 5-level run',
@@ -187,5 +190,6 @@ function updateMenuDebugSnapshot(data) {
     livesRemaining: data.livesRemaining ?? null,
     mode: data.mode ?? 'menu',
     revealPercent: data.revealPercent ?? null,
+    totalTimeMs: data.totalTimeMs ?? null,
   };
 }

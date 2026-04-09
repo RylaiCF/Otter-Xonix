@@ -70,6 +70,7 @@ export function createFreshRunState() {
     levelIndex: 0,
     lives: STARTING_LIVES,
     completedLevels: 0,
+    elapsedTimeMs: 0,
   };
 }
 
@@ -97,7 +98,16 @@ export function normalizeRunState(data = {}) {
     levelIndex: Math.min(Math.max(levelIndex, 0), LEVELS.length - 1),
     lives: clampLives(data.lives),
     completedLevels: Math.min(Math.max(completedLevels, 0), LEVELS.length),
+    elapsedTimeMs: normalizeElapsedTime(data.elapsedTimeMs),
   };
+}
+
+function normalizeElapsedTime(value) {
+  if (!Number.isFinite(value)) {
+    return 0;
+  }
+
+  return Math.max(0, Math.round(value));
 }
 
 function clampLives(value) {

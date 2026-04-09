@@ -56,7 +56,7 @@ Add enemies and define failure conditions around unsafe movement and territory o
 - Life loss rules are clear when the otter or active trail is hit.
 
 ### 5. Level Progression
-**Status:** In Progress
+**Status:** Done
 
 Define level completion, level loading, and progression across multiple reveal targets.
 
@@ -65,7 +65,7 @@ Define level completion, level loading, and progression across multiple reveal t
 - Level 5 ends in a temporary win flow while Game Over still returns to the main menu.
 
 ### 6. HUD And Cumulative Timer
-**Status:** Planned
+**Status:** Done
 
 Add the basic play HUD and time tracking needed for playability and evaluation.
 
@@ -116,5 +116,5 @@ The current recommended order is:
 1. Complete the scene shell cleanup only as needed to support gameplay work.
 2. Build grid and player movement before any capture or enemy logic.
 3. Finish territory capture before adding full enemy and life-loss behavior.
-4. Add progression and HUD once the core loop is stable.
-5. Apply visuals, audio, doc polish, and final stabilization after the main gameplay loop is playable.
+4. Continue from the stable HUD-enabled prototype into retro visuals and audio.
+5. Apply doc polish and final stabilization after the main gameplay loop is fully readable.

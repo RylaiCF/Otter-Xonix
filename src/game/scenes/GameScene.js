@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { createDebugRenderer, renderDebugScene } from '../debugRenderer.js';
+import { createHudRenderer, renderHud } from '../hudRenderer.js';
 import {
   createEnemyRoster,
   findEnemyCollisions,
@@ -32,6 +33,7 @@ import {
   getRevealStats,
   setCellsState,
 } from '../playfield.js';
+import { getCurrentRunTimeMs } from '../runTimer.js';
 import { resolveTerritoryCapture } from '../territoryCapture.js';
 
 export class GameScene extends Phaser.Scene {
@@ -50,6 +52,9 @@ export class GameScene extends Phaser.Scene {
     this.backgroundImage = null;
     this.transitionEvent = null;
     this.transitionSummary = null;
+    this.hud = null;
+    this.timerStartedAtMs = 0;
+    this.currentRunTimeMs = 0;
   }
 
   create(data = {}) {
@@ -62,8 +67,11 @@ export class GameScene extends Phaser.Scene {
     this.player = createPlayerState();
     this.enemies = createEnemyRoster(this.activeLevel);
     this.inputState = createInputState();
+    this.timerStartedAtMs = getNowMs();
+    this.currentRunTimeMs = this.runState.elapsedTimeMs;
     this.createBackgroundImage();
     this.renderer = createDebugRenderer(this);
+    this.hud = createHudRenderer(this);
     this.revealStats = getRevealStats(this.playfield);
     this.captureTargetPercent = this.activeLevel.revealTargetPercent;
     this.nextStepAt = this.time.now + STEP_INTERVAL;
@@ -77,9 +85,13 @@ export class GameScene extends Phaser.Scene {
 
     this.registerKeyboardInput();
     this.refreshDebugView();
+    this.refreshHudView();
   }
 
   update(time) {
+    this.syncRunTimer();
+    this.refreshHudView();
+
     if (this.levelComplete || this.gameOver) {
       return;
     }
@@ -168,6 +180,7 @@ export class GameScene extends Phaser.Scene {
       lives: this.lives,
       lastDeathSummary: this.lastDeathSummary,
       levelComplete: this.levelComplete,
+      totalTimeMs: this.currentRunTimeMs,
       revealStats: {
         revealedCells: this.revealStats.revealedCells,
         totalRevealableCells: this.revealStats.totalRevealableCells,
@@ -211,6 +224,8 @@ export class GameScene extends Phaser.Scene {
       this.stopPlayerMotion();
       this.scheduleLevelTransition();
     }
+
+    this.refreshHudView();
   }
 
   handleLifeLoss(collisionResult) {
@@ -228,17 +243,21 @@ export class GameScene extends Phaser.Scene {
     };
 
     if (this.lives <= 0) {
+      const totalTimeMs = this.finalizeRunTimer();
+
       this.gameOver = true;
       this.scene.start('BootScene', {
         mode: 'gameOver',
         lastDeathReason: this.lastDeathSummary.reason,
         levelNumber: this.activeLevel.index + 1,
         revealPercent: this.revealStats.percent,
+        totalTimeMs,
       });
       return;
     }
 
     this.refreshDebugView();
+    this.refreshHudView();
   }
 
   stopPlayerMotion() {
@@ -261,6 +280,17 @@ export class GameScene extends Phaser.Scene {
       revealStats: this.revealStats,
       totalLevels: getTotalLevelCount(),
       transitionSummary: this.transitionSummary,
+    });
+    this.updateDebugSnapshot();
+  }
+
+  refreshHudView() {
+    renderHud(this.hud, {
+      lives: this.lives,
+      revealPercent: this.revealStats.percent,
+      levelNumber: this.activeLevel.index + 1,
+      totalLevels: getTotalLevelCount(),
+      totalTimeMs: this.currentRunTimeMs,
     });
     this.updateDebugSnapshot();
   }
@@ -288,18 +318,21 @@ export class GameScene extends Phaser.Scene {
 
     this.transitionEvent = this.time.delayedCall(LEVEL_COMPLETE_DELAY_MS, () => {
       const completedLevels = this.runState.completedLevels + 1;
+      const totalTimeMs = this.finalizeRunTimer();
 
       if (nextLevelIndex === null) {
         this.scene.start('BootScene', {
           mode: 'victory',
           livesRemaining: nextLives,
           revealPercent: this.revealStats.percent,
+          totalTimeMs,
         });
         return;
       }
 
       this.scene.start('GameScene', {
         completedLevels,
+        elapsedTimeMs: totalTimeMs,
         levelIndex: nextLevelIndex,
         lives: nextLives,
       });
@@ -311,6 +344,25 @@ export class GameScene extends Phaser.Scene {
       this.transitionEvent.remove(false);
       this.transitionEvent = null;
     }
+  }
+
+  syncRunTimer(nowMs = getNowMs()) {
+    this.currentRunTimeMs = getCurrentRunTimeMs(
+      this.runState.elapsedTimeMs,
+      this.timerStartedAtMs,
+      nowMs,
+    );
+
+    return this.currentRunTimeMs;
+  }
+
+  finalizeRunTimer(nowMs = getNowMs()) {
+    const totalTimeMs = this.syncRunTimer(nowMs);
+
+    this.runState.elapsedTimeMs = totalTimeMs;
+    this.timerStartedAtMs = nowMs;
+
+    return totalTimeMs;
   }
 }
 
@@ -341,4 +393,12 @@ function fitImageToViewport(image, viewportWidth, viewportHeight) {
 
   image.setScale(scale);
   image.setPosition(viewportWidth / 2, viewportHeight / 2);
+}
+
+function getNowMs() {
+  if (typeof performance !== 'undefined' && typeof performance.now === 'function') {
+    return performance.now();
+  }
+
+  return Date.now();
 }
