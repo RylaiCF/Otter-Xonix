@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+.codex-preview.pid
+.codex-preview.out.log
+.codex-preview.err.log

@@ -32,6 +32,8 @@ Otter Xonix is a desktop-only browser game project inspired by Xonix and Qix. Th
 - `npm run build` creates a production build in `dist/`
 - `npm run preview` serves the production build locally
 
+These npm scripts remain the default local workflow for developers outside Codex Desktop.
+
 ## Project Structure
 
 ```text
@@ -54,6 +56,14 @@ Otter Xonix is a desktop-only browser game project inspired by Xonix and Qix. Th
 1. Install dependencies with `npm install`
 2. Start the dev server with `npm run dev`
 3. Open the local URL printed by Vite in your browser
+
+## Codex Desktop Preview Flow
+
+- Codex Desktop uses a managed preview runner instead of `npm run dev`
+- The managed runner launches `vite preview` directly through PowerShell without going through `npm`
+- Managed process state is limited to `.codex-preview.pid`, `.codex-preview.out.log`, and `.codex-preview.err.log`
+- The Codex environment actions use the repo's managed preview PID and log files instead of raw sandboxed Vite processes
+- The `Stop Preview` action clears the managed preview state without touching unrelated local Node or Vite processes
 
 ## Documentation
 

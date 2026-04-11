@@ -8,4 +8,9 @@ script = ""
 [[actions]]
 name = "Run"
 icon = "run"
-command = "npm run dev"
+command = "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -Command \"$stdout = Join-Path (Get-Location) '.codex-preview.out.log'; $stderr = Join-Path (Get-Location) '.codex-preview.err.log'; if (Test-Path $stdout) { Remove-Item -LiteralPath $stdout -Force }; if (Test-Path $stderr) { Remove-Item -LiteralPath $stderr -Force }; $process = Start-Process -FilePath \\\"node\\\" -ArgumentList @('node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', '4173') -WorkingDirectory 'C:\\Projects\\Otter Xonix' -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru; $process.Id | Set-Content .codex-preview.pid; $process.Id\""
+
+[[actions]]
+name = "Stop Preview"
+icon = "stop"
+command = "powershell -Command \"$previewPid = Get-Content .codex-preview.pid; if (Get-Process -Id $previewPid -ErrorAction SilentlyContinue) { Stop-Process -Id $previewPid -Force }; Remove-Item -LiteralPath .codex-preview.pid, .codex-preview.out.log, .codex-preview.err.log -Force -ErrorAction SilentlyContinue\""

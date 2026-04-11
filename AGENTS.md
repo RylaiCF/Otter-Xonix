@@ -39,6 +39,7 @@
 - For code changes, run `npm run build` before closing the task unless the user explicitly limits validation or an environment issue blocks it.
 - For UI or gameplay-facing changes, also perform a quick manual smoke check in the browser when feasible.
 - For doc-only changes, proofread for consistency against `README.md`, `docs/GAME_SPEC.md`, and `docs/PLAN.md`.
+- In Codex Desktop on Windows, prefer the managed preview actions referenced by `.codex/environments/environment.toml` instead of raw `npm run dev`.
 - If a validation step is skipped or blocked, state that clearly in the handoff.
 
 ## Definition Of Done
@@ -72,3 +73,4 @@
 - Read `README.md` and the relevant doc in `docs/` before making larger changes.
 - Keep `docs/PLAN.md`, workflow notes, and playtest notes up to date as the project evolves.
 - Avoid premature optimization, backend assumptions, and mobile UI work in this repo.
+- Treat `.codex-preview.pid` and matching preview logs as managed Codex state; only stop processes recorded there and do not kill unrelated local Node or Vite sessions.
