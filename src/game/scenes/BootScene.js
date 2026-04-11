@@ -1,4 +1,10 @@
 import Phaser from 'phaser';
+import {
+  isSoundEnabled,
+  playSoundCue,
+  resumeAudio,
+  toggleSoundEnabled,
+} from '../audioManager.js';
 import { createFreshRunState, getTotalLevelCount, LEVELS } from '../levels.js';
 import {
   RETRO_COLORS,
@@ -11,6 +17,8 @@ import { formatRunTime } from '../runTimer.js';
 export class BootScene extends Phaser.Scene {
   constructor() {
     super('BootScene');
+    this.isStarting = false;
+    this.soundStatusText = null;
     this.startHandler = null;
   }
 
@@ -93,6 +101,15 @@ export class BootScene extends Phaser.Scene {
       lineSpacing: 12,
     });
 
+    this.soundStatusText = this.add
+      .text(width - 146, 604, '', {
+        fontFamily: '"Lucida Console", "Courier New", monospace',
+        fontSize: '18px',
+        color: '#fff3c8',
+        align: 'right',
+      })
+      .setOrigin(1, 0.5);
+
     const prompt = this.add
       .text(width / 2, 664, menuContent.footerCopy, {
         fontFamily: '"Lucida Console", "Courier New", monospace',
@@ -115,22 +132,69 @@ export class BootScene extends Phaser.Scene {
     });
 
     addMenuIcons(this, accent);
+    this.updateSoundStatusText();
+    this.playMenuEntryCue(data);
     this.registerStartInput();
   }
 
   registerStartInput() {
     this.startHandler = (event) => {
+      if (event.code === 'KeyM') {
+        resumeAudio(this.game);
+        const soundEnabled = toggleSoundEnabled(this.game);
+
+        if (soundEnabled) {
+          playSoundCue(this.game, 'menuSelect');
+        }
+
+        this.updateSoundStatusText();
+        return;
+      }
+
       if (event.code !== 'Enter' && event.code !== 'Space') {
         return;
       }
 
-      this.scene.start('GameScene', createFreshRunState());
+      if (this.isStarting) {
+        return;
+      }
+
+      this.isStarting = true;
+      resumeAudio(this.game);
+      playSoundCue(this.game, 'menuSelect');
+      this.time.delayedCall(90, () => {
+        this.scene.start('GameScene', createFreshRunState());
+      });
     };
 
     this.input.keyboard.on('keydown', this.startHandler);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.input.keyboard.off('keydown', this.startHandler);
+      this.isStarting = false;
     });
+  }
+
+  updateSoundStatusText() {
+    if (!this.soundStatusText) {
+      return;
+    }
+
+    const soundEnabled = isSoundEnabled(this.game);
+
+    this.soundStatusText
+      .setText(`SOUND ${soundEnabled ? 'ON' : 'OFF'}  [M]`)
+      .setColor(soundEnabled ? '#fff3c8' : RETRO_COLORS.textMuted);
+  }
+
+  playMenuEntryCue(data) {
+    if (data.mode === 'gameOver') {
+      playSoundCue(this.game, 'gameOver');
+      return;
+    }
+
+    if (data.mode === 'victory') {
+      playSoundCue(this.game, 'victory');
+    }
   }
 }
 
@@ -245,6 +309,7 @@ function updateMenuDebugSnapshot(data) {
     livesRemaining: data.livesRemaining ?? null,
     mode: data.mode ?? 'menu',
     revealPercent: data.revealPercent ?? null,
+    soundEnabled: window.__otterXonixGame?.registry?.get?.('audioEnabled') ?? true,
     totalTimeMs: data.totalTimeMs ?? null,
   };
 }

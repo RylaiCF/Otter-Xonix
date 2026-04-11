@@ -11,6 +11,7 @@ The project is a front-end-only Phaser application served by Vite. There is no b
 - `src/style.css` owns the desktop presentation around the fixed-size canvas
 - `src/game/config.js` defines the shared Phaser configuration
 - `src/game/createGame.js` creates and manages the Phaser game instance
+- `src/game/audioManager.js` centralizes lightweight synthesized sound cues, mute state, and scene-safe audio triggering
 - `src/game/retroStyle.js` centralizes the retro palette, procedural textures, and shared panel styling helpers
 - `src/game/hudRenderer.js` renders the gameplay HUD from scene-provided state snapshots
 - `src/game/levels.js` centralizes ordered level data, run defaults, and progression helpers
@@ -25,7 +26,7 @@ The project is a front-end-only Phaser application served by Vite. There is no b
 
 ## Asset Layout
 
-- `public/audio/` is reserved for music, ambience, and sound effects
+- `public/audio/` remains available for future music, ambience, or asset-based sound effects
 - `public/levels/` is reserved for level images and any lightweight level metadata kept alongside them
 
 ## Intended Growth Path
@@ -48,8 +49,10 @@ Milestone 7 keeps the grid-first architecture and layers retro presentation on t
 - Enemy routing stays in its own module and now builds a roster from centralized level config instead of hardcoded single-level definitions.
 - Territory capture remains a pure hidden-component analysis and still accepts ferret anchor cells so hidden ownership follows enemy positions after captures.
 - Run state now carries cumulative elapsed time alongside current level selection and lives.
+- Audio cues are synthesized at runtime through a small shared manager so menu and gameplay scenes can trigger feedback without asset-loading complexity.
 - `GameScene` remains the single source of HUD snapshot data while `hudRenderer.js`, `boardRenderer.js`, and `retroStyle.js` stay focused on presentation.
 - Temporary win and Game Over flows receive summary payloads from `GameScene` so `BootScene` can show final run time without owning gameplay timing logic, while sharing the same palette and panel language as gameplay.
+- Sound enabled state is stored centrally and survives scene transitions, while cue-level cooldowns reduce noisy retriggering during repeated gameplay events.
 
 ## Guardrails
 

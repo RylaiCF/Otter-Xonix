@@ -1,4 +1,10 @@
 import Phaser from 'phaser';
+import {
+  isSoundEnabled,
+  playSoundCue,
+  resumeAudio,
+  toggleSoundEnabled,
+} from '../audioManager.js';
 import { createBoardRenderer, renderBoardScene } from '../boardRenderer.js';
 import { createHudRenderer, renderHud } from '../hudRenderer.js';
 import {
@@ -36,6 +42,8 @@ import {
 import { RETRO_COLORS, ensureRetroTextures } from '../retroStyle.js';
 import { getCurrentRunTimeMs } from '../runTimer.js';
 import { resolveTerritoryCapture } from '../territoryCapture.js';
+
+const GAME_OVER_FLOW_DELAY_MS = 420;
 
 export class GameScene extends Phaser.Scene {
   constructor() {
@@ -88,6 +96,10 @@ export class GameScene extends Phaser.Scene {
     this.registerKeyboardInput();
     this.refreshBoardView();
     this.refreshHudView();
+
+    if (isFreshRunState(this.runState)) {
+      playSoundCue(this.game, 'gameStart');
+    }
   }
 
   update(time) {
@@ -140,6 +152,18 @@ export class GameScene extends Phaser.Scene {
 
   registerKeyboardInput() {
     this.keyDownHandler = (event) => {
+      if (event.code === 'KeyM') {
+        resumeAudio(this.game);
+
+        if (toggleSoundEnabled(this.game)) {
+          playSoundCue(this.game, 'menuSelect');
+        }
+
+        this.refreshHudView();
+        return;
+      }
+
+      resumeAudio(this.game);
       applyKeyState(this.inputState, event.code, true);
     };
     this.keyUpHandler = (event) => {
@@ -182,6 +206,7 @@ export class GameScene extends Phaser.Scene {
       lives: this.lives,
       lastDeathSummary: this.lastDeathSummary,
       levelComplete: this.levelComplete,
+      soundEnabled: isSoundEnabled(this.game),
       totalTimeMs: this.currentRunTimeMs,
       revealStats: {
         revealedCells: this.revealStats.revealedCells,
@@ -221,9 +246,14 @@ export class GameScene extends Phaser.Scene {
       preservedHiddenCells: captureResult.preservedHiddenCells.length,
     };
 
+    if (captureResult.capturedCells.length > 0) {
+      playSoundCue(this.game, 'captureSuccess');
+    }
+
     if (captureResult.levelComplete) {
       this.levelComplete = true;
       this.stopPlayerMotion();
+      playSoundCue(this.game, 'levelComplete');
       this.scheduleLevelTransition();
     }
 
@@ -243,17 +273,24 @@ export class GameScene extends Phaser.Scene {
       remainingLives: this.lives,
       trailHitEnemies: collisionResult.trailHitEnemies,
     };
+    playSoundCue(this.game, 'lifeLost');
 
     if (this.lives <= 0) {
       const totalTimeMs = this.finalizeRunTimer();
 
       this.gameOver = true;
-      this.scene.start('BootScene', {
-        mode: 'gameOver',
-        lastDeathReason: this.lastDeathSummary.reason,
-        levelNumber: this.activeLevel.index + 1,
-        revealPercent: this.revealStats.percent,
-        totalTimeMs,
+      this.stopPlayerMotion();
+      this.refreshBoardView();
+      this.refreshHudView();
+      this.clearPendingTransition();
+      this.transitionEvent = this.time.delayedCall(GAME_OVER_FLOW_DELAY_MS, () => {
+        this.scene.start('BootScene', {
+          mode: 'gameOver',
+          lastDeathReason: this.lastDeathSummary.reason,
+          levelNumber: this.activeLevel.index + 1,
+          revealPercent: this.revealStats.percent,
+          totalTimeMs,
+        });
       });
       return;
     }
@@ -291,6 +328,7 @@ export class GameScene extends Phaser.Scene {
       lives: this.lives,
       revealPercent: this.revealStats.percent,
       levelNumber: this.activeLevel.index + 1,
+      soundEnabled: isSoundEnabled(this.game),
       totalLevels: getTotalLevelCount(),
       totalTimeMs: this.currentRunTimeMs,
     });
@@ -406,4 +444,12 @@ function getNowMs() {
   }
 
   return Date.now();
+}
+
+function isFreshRunState(runState) {
+  return (
+    runState.levelIndex === 0 &&
+    runState.completedLevels === 0 &&
+    runState.elapsedTimeMs === 0
+  );
 }

@@ -14,6 +14,8 @@ Otter Xonix is a desktop-only browser game project inspired by Xonix and Qix. Th
 - Ferrets stay in hidden space while chickens patrol revealed space and the safe boundary
 - Each level loads a different temporary JPG background from `public/levels/`
 - A gameplay HUD shows lives, revealed percentage, level number, and total run time with retro-arcade styling
+- Lightweight retro-arcade audio cues reinforce menu actions, captures, life loss, progression, and end states
+- Sound can be toggled on or off with `M` in the menu and during gameplay
 - Lives persist across the run, completed levels grant a bonus life up to 5, and level 5 ends in a temporary win flow with final time summary
 - Runs start from a styled BootScene menu and return there on Game Over or final victory
 - Documentation and contributor guidance are in place
@@ -60,3 +62,9 @@ Otter Xonix is a desktop-only browser game project inspired by Xonix and Qix. Th
 - [`docs/ROADMAP.md`](./docs/ROADMAP.md)
 - [`docs/AI_WORKFLOW.md`](./docs/AI_WORKFLOW.md)
 - [`docs/PLAYTEST_NOTES.md`](./docs/PLAYTEST_NOTES.md)
+
+## Audio Notes
+
+- The current milestone uses lightweight synthesized sound cues generated at runtime
+- No external audio dependencies are required
+- `public/audio/` remains available for future asset-based tuning if the project grows beyond simple effects

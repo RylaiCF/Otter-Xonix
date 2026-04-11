@@ -30,6 +30,24 @@ export function createHudRenderer(scene) {
     })
     .setOrigin(1, 0)
     .setDepth(7);
+  const soundLabel = scene.add
+    .text(scene.scale.width / 2, 28, 'SOUND', {
+      fontFamily: '"Lucida Console", "Courier New", monospace',
+      fontSize: '13px',
+      color: RETRO_COLORS.textSecondary,
+      letterSpacing: 2,
+    })
+    .setOrigin(0.5, 0)
+    .setDepth(7);
+  const soundValue = scene.add
+    .text(scene.scale.width / 2, 56, '', {
+      fontFamily: '"Lucida Console", "Courier New", monospace',
+      fontSize: '18px',
+      color: RETRO_COLORS.textPrimary,
+      align: 'center',
+    })
+    .setOrigin(0.5, 0)
+    .setDepth(7);
   const progressBar = {
     x: scene.scale.width - 292,
     y: 124,
@@ -56,6 +74,8 @@ export function createHudRenderer(scene) {
     progressBar,
     revealValue,
     rightLabel,
+    soundLabel,
+    soundValue,
     timerLabel,
     timerValue,
     viewportWidth: scene.scale.width,
@@ -70,6 +90,7 @@ export function renderHud(renderer, snapshot = {}) {
     livesValue,
     progressBar,
     revealValue,
+    soundValue,
     timerValue,
     viewportWidth,
   } = renderer;
@@ -83,12 +104,14 @@ export function renderHud(renderer, snapshot = {}) {
   const levelNumber = snapshot.levelNumber ?? 1;
   const totalLevels = snapshot.totalLevels ?? 1;
   const lives = snapshot.lives ?? 0;
+  const soundEnabled = snapshot.soundEnabled ?? true;
   const timeCopy = formatRunTime(snapshot.totalTimeMs ?? 0);
   const renderKey = [
     lives,
     levelNumber,
     totalLevels,
     revealPercent.toFixed(1),
+    soundEnabled ? 'on' : 'off',
     timeCopy,
   ].join('|');
 
@@ -106,6 +129,8 @@ export function renderHud(renderer, snapshot = {}) {
   levelValue.setText(`LEVEL ${levelNumber}/${totalLevels}`);
   livesValue.setText(`${lives} LEFT`);
   revealValue.setText(`${revealPercent.toFixed(1)}%`);
+  soundValue.setText(soundEnabled ? 'ON [M]' : 'OFF [M]');
+  soundValue.setColor(soundEnabled ? RETRO_COLORS.textPrimary : RETRO_COLORS.textMuted);
   timerValue.setText(timeCopy);
 
   lifeIcons.forEach((icon, index) => {

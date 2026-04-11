@@ -83,13 +83,13 @@ Bring the project closer to its intended portfolio-grade presentation without ch
 - Effects improve readability and feel without obscuring gameplay.
 
 ### 8. Audio
-**Status:** Planned
+**Status:** Done
 
-Add sound and music support that reinforces game state and player feedback.
+Add lightweight sound feedback that reinforces game state and player feedback without overcomplicating the front-end-only runtime.
 
-- Core actions have readable sound feedback.
-- Music and ambience support pacing without overwhelming play.
-- Audio can be managed cleanly through the existing asset structure.
+- Core menu and gameplay events have readable sound feedback.
+- Audio remains lightweight, retro-arcade appropriate, and safe under repeated triggers.
+- Sound state can be managed cleanly across scene transitions and tuned later without large refactors.
 
 ### 9. Documentation Polish
 **Status:** Planned
