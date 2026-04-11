@@ -40,37 +40,27 @@ export const RETRO_TEXTURE_KEYS = {
 };
 
 export function ensureRetroTextures(scene) {
-  if (scene.textures.exists(RETRO_TEXTURE_KEYS.otter)) {
-    return RETRO_TEXTURE_KEYS;
-  }
-
   const graphics = scene.make.graphics({ add: false });
 
-  drawOtter(graphics);
-  graphics.generateTexture(RETRO_TEXTURE_KEYS.otter, 24, 24);
-  graphics.clear();
-
-  drawFerret(graphics);
-  graphics.generateTexture(RETRO_TEXTURE_KEYS.ferret, 24, 24);
-  graphics.clear();
-
-  drawChicken(graphics);
-  graphics.generateTexture(RETRO_TEXTURE_KEYS.chicken, 24, 24);
-  graphics.clear();
-
-  drawScanline(graphics);
-  graphics.generateTexture(RETRO_TEXTURE_KEYS.scanline, 4, 4);
-  graphics.clear();
-
-  drawLifePip(graphics);
-  graphics.generateTexture(RETRO_TEXTURE_KEYS.lifePip, 18, 18);
-  graphics.clear();
-
-  drawStar(graphics);
-  graphics.generateTexture(RETRO_TEXTURE_KEYS.star, 10, 10);
+  ensureTexture(scene, graphics, RETRO_TEXTURE_KEYS.otter, 24, 24, drawOtter);
+  ensureTexture(scene, graphics, RETRO_TEXTURE_KEYS.ferret, 24, 24, drawFerret);
+  ensureTexture(scene, graphics, RETRO_TEXTURE_KEYS.chicken, 24, 24, drawChicken);
+  ensureTexture(scene, graphics, RETRO_TEXTURE_KEYS.scanline, 4, 4, drawScanline);
+  ensureTexture(scene, graphics, RETRO_TEXTURE_KEYS.lifePip, 18, 18, drawLifePip);
+  ensureTexture(scene, graphics, RETRO_TEXTURE_KEYS.star, 10, 10, drawStar);
   graphics.destroy();
 
   return RETRO_TEXTURE_KEYS;
+}
+
+function ensureTexture(scene, graphics, textureKey, width, height, drawTexture) {
+  if (scene.textures.exists(textureKey)) {
+    return;
+  }
+
+  drawTexture(graphics);
+  graphics.generateTexture(textureKey, width, height);
+  graphics.clear();
 }
 
 export function drawPanelFrame(graphics, x, y, width, height, accentColor) {

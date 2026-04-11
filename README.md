@@ -9,6 +9,7 @@ Otter Xonix is a desktop-only browser game project inspired by Xonix and Qix. Th
 - The running app shows a playable fixed-size gameplay scene with revealable level art
 - Keyboard movement, trail closure, and territory capture are implemented
 - Retro visuals are implemented with procedural sprites, styled territory states, and refreshed presentation screens
+- External otter, ferret, and chicken PNG icons can now be dropped into `public/sprites/`, with procedural character textures kept as runtime fallbacks
 - One direction key press keeps the otter moving until redirected or blocked
 - Reveal progress updates after successful captures and drives a 5-level sequential run
 - Ferrets stay in hidden space while chickens patrol revealed space and the safe boundary
@@ -71,6 +72,7 @@ These npm scripts remain the default local workflow for developers outside Codex
 - [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)
 - [`docs/ROADMAP.md`](./docs/ROADMAP.md)
 - [`docs/AI_WORKFLOW.md`](./docs/AI_WORKFLOW.md)
+- [`docs/NANO_BANANA_ENTITY_PROMPTS.md`](./docs/NANO_BANANA_ENTITY_PROMPTS.md)
 - [`docs/PLAYTEST_NOTES.md`](./docs/PLAYTEST_NOTES.md)
 
 ## Audio Notes

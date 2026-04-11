@@ -12,6 +12,7 @@ const ENTITY_TEXTURE_BY_KIND = {
   chicken: RETRO_TEXTURE_KEYS.chicken,
   ferret: RETRO_TEXTURE_KEYS.ferret,
 };
+const ENTITY_DISPLAY_SIZE = 26;
 
 export function createBoardRenderer(scene) {
   ensureRetroTextures(scene);
@@ -24,13 +25,14 @@ export function createBoardRenderer(scene) {
   const playerSprite = scene.add
     .image(0, 0, RETRO_TEXTURE_KEYS.otter)
     .setDepth(2)
-    .setDisplaySize(24, 24);
+    .setDisplaySize(ENTITY_DISPLAY_SIZE, ENTITY_DISPLAY_SIZE);
 
   return {
     boardGraphics,
     boardHeight,
     boardWidth,
     enemySprites: new Map(),
+    playerFacing: 'right',
     playerSprite,
     scene,
     trailHeadGraphics,
@@ -167,11 +169,12 @@ function updateEnemySprites(renderer, enemies) {
       sprite = renderer.scene.add
         .image(0, 0, ENTITY_TEXTURE_BY_KIND[enemy.kind] ?? RETRO_TEXTURE_KEYS.ferret)
         .setDepth(2)
-        .setDisplaySize(24, 24);
+        .setDisplaySize(ENTITY_DISPLAY_SIZE, ENTITY_DISPLAY_SIZE);
       renderer.enemySprites.set(enemy.id, sprite);
     }
 
     sprite.setVisible(true);
+    applyEnemyFacing(sprite, enemy.currentDirection);
     sprite.setPosition(getWorldPosition(enemy.renderX ?? enemy.x), getWorldPosition(enemy.renderY ?? enemy.y));
   });
 
@@ -185,7 +188,9 @@ function updateEnemySprites(renderer, enemies) {
 }
 
 function updatePlayerSprite(renderer, player) {
+  renderer.playerFacing = resolvePlayerFacing(renderer.playerFacing, player.currentDirection);
   renderer.playerSprite.setVisible(true);
+  renderer.playerSprite.setFlipX(renderer.playerFacing === 'left');
   renderer.playerSprite.setPosition(
     getWorldPosition(player.renderX ?? player.x),
     getWorldPosition(player.renderY ?? player.y),
@@ -218,4 +223,31 @@ function drawPartialTrailSegment(graphics, fromWorldX, fromWorldY, toWorldX, toW
 
 function shouldRenderTrailHead(player) {
   return Boolean(player?.trailHead?.isVisible) && Boolean(player?.isInMotion);
+}
+
+function resolvePlayerFacing(currentFacing, directionName) {
+  if (directionName === 'left') {
+    return 'left';
+  }
+
+  if (directionName === 'right') {
+    return 'right';
+  }
+
+  return currentFacing ?? 'right';
+}
+
+function applyEnemyFacing(sprite, directionName) {
+  if (!directionName) {
+    return;
+  }
+
+  if (directionName.endsWith('Left')) {
+    sprite.setFlipX(true);
+    return;
+  }
+
+  if (directionName.endsWith('Right')) {
+    sprite.setFlipX(false);
+  }
 }

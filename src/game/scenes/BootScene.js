@@ -31,6 +31,10 @@ export class BootScene extends Phaser.Scene {
 
       this.load.image(level.backgroundKey, level.backgroundImage);
     });
+
+    preloadEntitySprite(this, RETRO_TEXTURE_KEYS.otter, 'sprites/otter.png');
+    preloadEntitySprite(this, RETRO_TEXTURE_KEYS.ferret, 'sprites/ferret.png');
+    preloadEntitySprite(this, RETRO_TEXTURE_KEYS.chicken, 'sprites/chicken.png');
   }
 
   create(data = {}) {
@@ -237,10 +241,18 @@ function drawMenuBackground(scene, graphics, accent, width, height) {
 function addMenuIcons(scene, accent) {
   scene.add
     .image(190, 214, RETRO_TEXTURE_KEYS.otter)
-    .setDisplaySize(44, 44)
+    .setDisplaySize(48, 48)
     .setTint(accent === RETRO_COLORS.danger ? 0xffffff : 0xfff5dc);
-  scene.add.image(836, 214, RETRO_TEXTURE_KEYS.ferret).setDisplaySize(44, 44);
-  scene.add.image(882, 226, RETRO_TEXTURE_KEYS.chicken).setDisplaySize(40, 40);
+  scene.add.image(836, 214, RETRO_TEXTURE_KEYS.ferret).setDisplaySize(48, 48);
+  scene.add.image(882, 226, RETRO_TEXTURE_KEYS.chicken).setDisplaySize(48, 48);
+}
+
+function preloadEntitySprite(scene, textureKey, assetPath) {
+  if (scene.textures.exists(textureKey)) {
+    return;
+  }
+
+  scene.load.image(textureKey, assetPath);
 }
 
 function formatPercent(percent) {

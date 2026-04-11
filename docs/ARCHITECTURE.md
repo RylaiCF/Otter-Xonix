@@ -14,7 +14,7 @@ Codex Desktop uses a managed `vite preview` flow for smoke checks so sessions av
 - `src/game/config.js` defines the shared Phaser configuration
 - `src/game/createGame.js` creates and manages the Phaser game instance
 - `src/game/audioManager.js` centralizes lightweight synthesized sound cues, mute state, and scene-safe audio triggering
-- `src/game/retroStyle.js` centralizes the retro palette, procedural textures, and shared panel styling helpers
+- `src/game/retroStyle.js` centralizes the retro palette, procedural fallback textures, and shared panel styling helpers
 - `src/game/hudRenderer.js` renders the gameplay HUD into the DOM shell from scene-provided state snapshots
 - `src/game/levels.js` centralizes ordered level data, run defaults, and progression helpers
 - `src/game/enemies.js` owns deterministic enemy spawning, routing, and collision checks
@@ -31,6 +31,7 @@ Codex Desktop uses a managed `vite preview` flow for smoke checks so sessions av
 
 - `public/audio/` remains available for future music, ambience, or asset-based sound effects
 - `public/levels/` is reserved for level images and any lightweight level metadata kept alongside them
+- `public/sprites/` is reserved for external otter, ferret, and chicken PNG icons loaded at runtime with procedural fallbacks
 
 ## Local Tooling Flow
 
@@ -53,7 +54,7 @@ As gameplay is added, keep code grouped by behavior instead of by abstract engin
 The current build keeps the grid-first architecture and layers presentation, audio, and stabilization fixes on top of the same HUD, timer, and progression flow.
 
 - The playfield uses explicit cell states for hidden, revealed, boundary, and active trail space, with a 2-cell-thick safe boundary around the playable interior while a level background sits underneath the grid overlay.
-- Board visuals use direct graphics overlays for territory states and procedural textures for characters, while the compact HUD lives in the surrounding DOM shell.
+- Board visuals use direct graphics overlays for territory states, external entity PNG icons when available, and procedural character fallbacks when those files are absent, while the compact HUD lives in the surrounding DOM shell.
 - `GameScene` advances simulation through a small fixed-step accumulator and caps catch-up work per frame so short frame drops do not turn into large visible bursts.
 - Enemy speed tuning is handled through per-enemy time accumulators and move intervals, preserving grid rules while keeping the visual cadence more even.
 - Visual movement uses time-based motion segments from the last logical position to the current target cell so otters, ferrets, and chickens glide without changing collision or capture rules.
