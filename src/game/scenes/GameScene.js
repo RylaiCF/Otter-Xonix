@@ -33,6 +33,8 @@ import {
   stepPlayer,
 } from '../player.js';
 import {
+  BOUNDARY_THICKNESS,
+  CELL_SIZE,
   CELL_STATES,
   createPlayfield,
   getCellState,
@@ -59,6 +61,7 @@ export class GameScene extends Phaser.Scene {
     this.runState = null;
     this.activeLevel = null;
     this.backgroundImage = null;
+    this.backgroundMaskGraphics = null;
     this.transitionEvent = null;
     this.transitionSummary = null;
     this.hud = null;
@@ -203,6 +206,10 @@ export class GameScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.input.keyboard.off('keydown', this.keyDownHandler);
       this.input.keyboard.off('keyup', this.keyUpHandler);
+      if (this.backgroundMaskGraphics) {
+        this.backgroundMaskGraphics.destroy();
+        this.backgroundMaskGraphics = null;
+      }
       this.clearPendingTransition();
     });
   }
@@ -367,11 +374,36 @@ export class GameScene extends Phaser.Scene {
   }
 
   createBackgroundImage() {
+    const boundaryInset = BOUNDARY_THICKNESS * CELL_SIZE;
+    const innerWidth = this.scale.width - boundaryInset * 2;
+    const innerHeight = this.scale.height - boundaryInset * 2;
+
+    if (this.backgroundMaskGraphics) {
+      this.backgroundMaskGraphics.destroy();
+      this.backgroundMaskGraphics = null;
+    }
+
     this.backgroundImage = this.add
       .image(this.scale.width / 2, this.scale.height / 2, this.activeLevel.backgroundKey)
       .setDepth(-2);
 
-    fitImageToViewport(this.backgroundImage, this.scale.width, this.scale.height);
+    fitImageToViewport(
+      this.backgroundImage,
+      innerWidth,
+      innerHeight,
+      boundaryInset + innerWidth / 2,
+      boundaryInset + innerHeight / 2,
+    );
+
+    this.backgroundMaskGraphics = this.make.graphics({ add: false });
+    this.backgroundMaskGraphics.fillStyle(0xffffff, 1);
+    this.backgroundMaskGraphics.fillRect(
+      boundaryInset,
+      boundaryInset,
+      innerWidth,
+      innerHeight,
+    );
+    this.backgroundImage.setMask(this.backgroundMaskGraphics.createGeometryMask());
   }
 
   scheduleLevelTransition() {
@@ -465,21 +497,29 @@ function resolveDeathReason(collisionResult) {
   return 'direct collision';
 }
 
-function fitImageToViewport(image, viewportWidth, viewportHeight) {
+function fitImageToViewport(
+  image,
+  viewportWidth,
+  viewportHeight,
+  centerX = viewportWidth / 2,
+  centerY = viewportHeight / 2,
+) {
   const sourceImage = image.texture.getSourceImage();
 
   if (!sourceImage?.width || !sourceImage?.height) {
     image.setDisplaySize(viewportWidth, viewportHeight);
+    image.setPosition(centerX, centerY);
     return;
   }
 
+  // Keep the field fully covered and let any cropping happen at runtime, not in the source asset.
   const scale = Math.max(
     viewportWidth / sourceImage.width,
     viewportHeight / sourceImage.height,
   );
 
   image.setScale(scale);
-  image.setPosition(viewportWidth / 2, viewportHeight / 2);
+  image.setPosition(centerX, centerY);
 }
 
 function getNowMs() {

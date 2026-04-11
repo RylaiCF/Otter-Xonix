@@ -59,8 +59,6 @@ export function renderBoardScene(renderer, playfield, player, sceneState = {}) {
   const trailBrightPhase = Math.floor(renderer.scene.time.now / 180) % 2 === 0;
 
   boardGraphics.clear();
-  drawBoardBackground(boardGraphics, boardWidth, boardHeight);
-  drawStateRuns(boardGraphics, playfield, CELL_STATES.REVEALED, drawRevealedRun);
   drawStateRuns(boardGraphics, playfield, CELL_STATES.HIDDEN, drawHiddenRun);
   drawBoundaryBands(boardGraphics, boardWidth, boardHeight);
   drawStateRuns(boardGraphics, playfield, CELL_STATES.ACTIVE_TRAIL, (graphics, x, y, width, height) => {
@@ -117,12 +115,7 @@ function drawStateRuns(graphics, playfield, targetState, drawRun) {
 }
 
 function drawHiddenRun(graphics, x, y, width, height) {
-  graphics.fillStyle(RETRO_COLORS.hiddenBase, 0.74);
-  graphics.fillRect(x, y, width, height);
-}
-
-function drawRevealedRun(graphics, x, y, width, height) {
-  graphics.fillStyle(RETRO_COLORS.revealedTint, 0.08);
+  graphics.fillStyle(RETRO_COLORS.hiddenBase, 1);
   graphics.fillRect(x, y, width, height);
 }
 
@@ -143,32 +136,6 @@ function drawBoundaryBands(graphics, boardWidth, boardHeight) {
   graphics.fillRect(0, boardHeight - bandThickness, boardWidth, bandThickness);
   graphics.fillRect(0, bandThickness, bandThickness, innerHeight);
   graphics.fillRect(boardWidth - bandThickness, bandThickness, bandThickness, innerHeight);
-
-  graphics.fillStyle(RETRO_COLORS.boundaryShadow, 0.3);
-  graphics.fillRect(
-    bandThickness,
-    bandThickness,
-    innerWidth,
-    Math.max(CELL_SIZE / 2, 1),
-  );
-  graphics.fillRect(
-    bandThickness,
-    boardHeight - bandThickness - Math.max(CELL_SIZE / 2, 1),
-    innerWidth,
-    Math.max(CELL_SIZE / 2, 1),
-  );
-  graphics.fillRect(
-    bandThickness,
-    bandThickness,
-    Math.max(CELL_SIZE / 2, 1),
-    innerHeight,
-  );
-  graphics.fillRect(
-    boardWidth - bandThickness - Math.max(CELL_SIZE / 2, 1),
-    bandThickness,
-    Math.max(CELL_SIZE / 2, 1),
-    innerHeight,
-  );
 }
 
 function updateEnemySprites(renderer, enemies) {
@@ -206,36 +173,9 @@ function updatePlayerSprite(renderer, player) {
   );
 }
 
-function drawBoardBackground(graphics, boardWidth, boardHeight) {
-  graphics.fillGradientStyle(
-    RETRO_COLORS.backgroundDeep,
-    RETRO_COLORS.backgroundDeep,
-    RETRO_COLORS.background,
-    RETRO_COLORS.background,
-    0.45,
-  );
-  graphics.fillRect(0, 0, boardWidth, boardHeight);
-}
-
 function drawBoardBorder(graphics, boardWidth, boardHeight) {
-  const boundaryInset = BOUNDARY_THICKNESS * CELL_SIZE;
-
   graphics.lineStyle(3, RETRO_COLORS.boundaryGlow, 0.58);
   graphics.strokeRect(1.5, 1.5, boardWidth - 3, boardHeight - 3);
-  graphics.lineStyle(2, RETRO_COLORS.boundaryGlow, 0.28);
-  graphics.strokeRect(
-    boundaryInset + 1,
-    boundaryInset + 1,
-    boardWidth - boundaryInset * 2 - 2,
-    boardHeight - boundaryInset * 2 - 2,
-  );
-  graphics.lineStyle(1, 0xffffff, 0.12);
-  graphics.strokeRect(
-    boundaryInset + 5,
-    boundaryInset + 5,
-    boardWidth - boundaryInset * 2 - 10,
-    boardHeight - boundaryInset * 2 - 10,
-  );
 }
 
 function drawLevelCompletePanel(graphics, transitionSummary) {
