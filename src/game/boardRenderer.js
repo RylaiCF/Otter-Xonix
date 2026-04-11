@@ -1,4 +1,5 @@
 import {
+  BOUNDARY_THICKNESS,
   CELL_SIZE,
   CELL_STATES,
   GRID_HEIGHT,
@@ -59,12 +60,12 @@ export function renderBoardScene(renderer, playfield, player, sceneState = {}) {
 
   boardGraphics.clear();
   drawBoardBackground(boardGraphics, boardWidth, boardHeight);
-
-  for (let y = 0; y < GRID_HEIGHT; y += 1) {
-    for (let x = 0; x < GRID_WIDTH; x += 1) {
-      drawCell(boardGraphics, x, y, getCellState(playfield, x, y), trailBrightPhase);
-    }
-  }
+  drawStateRuns(boardGraphics, playfield, CELL_STATES.REVEALED, drawRevealedRun);
+  drawStateRuns(boardGraphics, playfield, CELL_STATES.HIDDEN, drawHiddenRun);
+  drawBoundaryBands(boardGraphics, boardWidth, boardHeight);
+  drawStateRuns(boardGraphics, playfield, CELL_STATES.ACTIVE_TRAIL, (graphics, x, y, width, height) => {
+    drawTrailRun(graphics, x, y, width, height, trailBrightPhase);
+  });
 
   drawBoardBorder(boardGraphics, boardWidth, boardHeight);
   updateEnemySprites(renderer, enemies);
@@ -83,41 +84,91 @@ export function renderBoardScene(renderer, playfield, player, sceneState = {}) {
   levelCompleteText.setVisible(false);
 }
 
-function drawCell(graphics, x, y, state, trailBrightPhase) {
-  const drawX = x * CELL_SIZE;
-  const drawY = y * CELL_SIZE;
+function drawStateRuns(graphics, playfield, targetState, drawRun) {
+  for (let y = 0; y < GRID_HEIGHT; y += 1) {
+    let runStart = -1;
 
-  if (state === CELL_STATES.HIDDEN) {
-    graphics.fillStyle(RETRO_COLORS.hiddenBase, 0.84);
-    graphics.fillRect(drawX, drawY, CELL_SIZE, CELL_SIZE);
-    graphics.fillStyle(RETRO_COLORS.hiddenStripe, 0.34);
-    graphics.fillRect(drawX, drawY + 4, CELL_SIZE, 1);
-    graphics.fillRect(drawX, drawY + 11, CELL_SIZE, 1);
-    return;
-  }
+    for (let x = 0; x <= GRID_WIDTH; x += 1) {
+      const state = x < GRID_WIDTH ? getCellState(playfield, x, y) : null;
 
-  if (state === CELL_STATES.REVEALED) {
-    graphics.fillStyle(RETRO_COLORS.revealedTint, 0.14);
-    graphics.fillRect(drawX, drawY, CELL_SIZE, CELL_SIZE);
-    return;
-  }
+      if (state === targetState) {
+        if (runStart === -1) {
+          runStart = x;
+        }
 
-  if (state === CELL_STATES.BOUNDARY) {
-    graphics.fillStyle(RETRO_COLORS.boundaryBase, 0.96);
-    graphics.fillRect(drawX, drawY, CELL_SIZE, CELL_SIZE);
-    graphics.lineStyle(2, RETRO_COLORS.boundaryGlow, 0.86);
-    graphics.strokeRect(drawX + 1, drawY + 1, CELL_SIZE - 2, CELL_SIZE - 2);
-    return;
-  }
+        continue;
+      }
 
-  if (state === CELL_STATES.ACTIVE_TRAIL) {
-    graphics.fillStyle(RETRO_COLORS.trailShadow, 0.98);
-    graphics.fillRect(drawX, drawY, CELL_SIZE, CELL_SIZE);
-    graphics.fillStyle(RETRO_COLORS.trailBase, 0.98);
-    graphics.fillRect(drawX + 2, drawY + 2, CELL_SIZE - 4, CELL_SIZE - 4);
-    graphics.fillStyle(RETRO_COLORS.trailStripe, trailBrightPhase ? 0.9 : 0.6);
-    graphics.fillRect(drawX + 3, drawY + 4, CELL_SIZE - 6, 2);
+      if (runStart === -1) {
+        continue;
+      }
+
+      const runLength = x - runStart;
+      drawRun(
+        graphics,
+        runStart * CELL_SIZE,
+        y * CELL_SIZE,
+        runLength * CELL_SIZE,
+        CELL_SIZE,
+      );
+      runStart = -1;
+    }
   }
+}
+
+function drawHiddenRun(graphics, x, y, width, height) {
+  graphics.fillStyle(RETRO_COLORS.hiddenBase, 0.74);
+  graphics.fillRect(x, y, width, height);
+}
+
+function drawRevealedRun(graphics, x, y, width, height) {
+  graphics.fillStyle(RETRO_COLORS.revealedTint, 0.08);
+  graphics.fillRect(x, y, width, height);
+}
+
+function drawTrailRun(graphics, x, y, width, height, trailBrightPhase) {
+  graphics.fillStyle(RETRO_COLORS.trailBase, trailBrightPhase ? 0.94 : 0.8);
+  graphics.fillRect(x, y, width, height);
+  graphics.fillStyle(RETRO_COLORS.trailStripe, trailBrightPhase ? 0.22 : 0.12);
+  graphics.fillRect(x, y, width, height);
+}
+
+function drawBoundaryBands(graphics, boardWidth, boardHeight) {
+  const bandThickness = BOUNDARY_THICKNESS * CELL_SIZE;
+  const innerWidth = boardWidth - bandThickness * 2;
+  const innerHeight = boardHeight - bandThickness * 2;
+
+  graphics.fillStyle(RETRO_COLORS.boundaryBase, 0.72);
+  graphics.fillRect(0, 0, boardWidth, bandThickness);
+  graphics.fillRect(0, boardHeight - bandThickness, boardWidth, bandThickness);
+  graphics.fillRect(0, bandThickness, bandThickness, innerHeight);
+  graphics.fillRect(boardWidth - bandThickness, bandThickness, bandThickness, innerHeight);
+
+  graphics.fillStyle(RETRO_COLORS.boundaryShadow, 0.3);
+  graphics.fillRect(
+    bandThickness,
+    bandThickness,
+    innerWidth,
+    Math.max(CELL_SIZE / 2, 1),
+  );
+  graphics.fillRect(
+    bandThickness,
+    boardHeight - bandThickness - Math.max(CELL_SIZE / 2, 1),
+    innerWidth,
+    Math.max(CELL_SIZE / 2, 1),
+  );
+  graphics.fillRect(
+    bandThickness,
+    bandThickness,
+    Math.max(CELL_SIZE / 2, 1),
+    innerHeight,
+  );
+  graphics.fillRect(
+    boardWidth - bandThickness - Math.max(CELL_SIZE / 2, 1),
+    bandThickness,
+    Math.max(CELL_SIZE / 2, 1),
+    innerHeight,
+  );
 }
 
 function updateEnemySprites(renderer, enemies) {
@@ -167,10 +218,24 @@ function drawBoardBackground(graphics, boardWidth, boardHeight) {
 }
 
 function drawBoardBorder(graphics, boardWidth, boardHeight) {
+  const boundaryInset = BOUNDARY_THICKNESS * CELL_SIZE;
+
   graphics.lineStyle(3, RETRO_COLORS.boundaryGlow, 0.58);
   graphics.strokeRect(1.5, 1.5, boardWidth - 3, boardHeight - 3);
-  graphics.lineStyle(1, 0xffffff, 0.1);
-  graphics.strokeRect(5.5, 5.5, boardWidth - 11, boardHeight - 11);
+  graphics.lineStyle(2, RETRO_COLORS.boundaryGlow, 0.28);
+  graphics.strokeRect(
+    boundaryInset + 1,
+    boundaryInset + 1,
+    boardWidth - boundaryInset * 2 - 2,
+    boardHeight - boundaryInset * 2 - 2,
+  );
+  graphics.lineStyle(1, 0xffffff, 0.12);
+  graphics.strokeRect(
+    boundaryInset + 5,
+    boundaryInset + 5,
+    boardWidth - boundaryInset * 2 - 10,
+    boardHeight - boundaryInset * 2 - 10,
+  );
 }
 
 function drawLevelCompletePanel(graphics, transitionSummary) {

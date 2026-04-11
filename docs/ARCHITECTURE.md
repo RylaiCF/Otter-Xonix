@@ -52,7 +52,7 @@ As gameplay is added, keep code grouped by behavior instead of by abstract engin
 The current build keeps the grid-first architecture and layers presentation, audio, and stabilization fixes on top of the same HUD, timer, and progression flow.
 
 - The playfield uses explicit cell states for hidden, revealed, boundary, and active trail space, with a 2-cell-thick safe boundary around the playable interior while a level background sits underneath the grid overlay.
-- Board visuals are generated from procedural textures so the retro look stays lightweight and front-end only.
+- Board visuals use direct graphics overlays for territory states and procedural textures for characters and HUD so the retro look stays lightweight and front-end only.
 - The scene advances the otter and enemies in fixed time steps, while enemy speed tuning is handled through deterministic per-enemy accumulators.
 - Player movement reports closed trails without owning flood-fill resolution.
 - Enemy routing stays in its own module, builds a roster from centralized level config, and uses diagonal-only pathing with no corner cutting for both ferrets and chickens.

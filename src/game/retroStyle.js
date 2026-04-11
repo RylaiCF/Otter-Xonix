@@ -1,5 +1,3 @@
-import { CELL_SIZE } from './playfield.js';
-
 export const RETRO_COLORS = {
   background: 0x081316,
   backgroundDeep: 0x050b0d,
@@ -10,10 +8,7 @@ export const RETRO_COLORS = {
   textSecondary: '#8fd4c0',
   textMuted: '#9cb8b2',
   hiddenBase: 0x071117,
-  hiddenStripe: 0x0f2730,
-  hiddenDot: 0x143946,
   revealedTint: 0xe4fff7,
-  revealedStripe: 0xa7f3df,
   boundaryBase: 0x14343f,
   boundaryGlow: 0x99f2dc,
   boundaryShadow: 0x081216,
@@ -36,11 +31,6 @@ export const RETRO_COLORS = {
 };
 
 export const RETRO_TEXTURE_KEYS = {
-  hiddenCell: 'retro-hidden-cell',
-  revealedCell: 'retro-revealed-cell',
-  boundaryCell: 'retro-boundary-cell',
-  trailCellA: 'retro-trail-cell-a',
-  trailCellB: 'retro-trail-cell-b',
   otter: 'retro-otter',
   ferret: 'retro-ferret',
   chicken: 'retro-chicken',
@@ -50,31 +40,11 @@ export const RETRO_TEXTURE_KEYS = {
 };
 
 export function ensureRetroTextures(scene) {
-  if (scene.textures.exists(RETRO_TEXTURE_KEYS.hiddenCell)) {
+  if (scene.textures.exists(RETRO_TEXTURE_KEYS.otter)) {
     return RETRO_TEXTURE_KEYS;
   }
 
   const graphics = scene.make.graphics({ add: false });
-
-  drawHiddenCell(graphics);
-  graphics.generateTexture(RETRO_TEXTURE_KEYS.hiddenCell, CELL_SIZE, CELL_SIZE);
-  graphics.clear();
-
-  drawRevealedCell(graphics);
-  graphics.generateTexture(RETRO_TEXTURE_KEYS.revealedCell, CELL_SIZE, CELL_SIZE);
-  graphics.clear();
-
-  drawBoundaryCell(graphics);
-  graphics.generateTexture(RETRO_TEXTURE_KEYS.boundaryCell, CELL_SIZE, CELL_SIZE);
-  graphics.clear();
-
-  drawTrailCell(graphics, false);
-  graphics.generateTexture(RETRO_TEXTURE_KEYS.trailCellA, CELL_SIZE, CELL_SIZE);
-  graphics.clear();
-
-  drawTrailCell(graphics, true);
-  graphics.generateTexture(RETRO_TEXTURE_KEYS.trailCellB, CELL_SIZE, CELL_SIZE);
-  graphics.clear();
 
   drawOtter(graphics);
   graphics.generateTexture(RETRO_TEXTURE_KEYS.otter, 24, 24);
@@ -114,53 +84,6 @@ export function drawPanelFrame(graphics, x, y, width, height, accentColor) {
   graphics.strokeRoundedRect(x + 1.5, y + 1.5, width - 3, height - 3, 20);
   graphics.lineStyle(1, 0xffffff, 0.16);
   graphics.strokeRoundedRect(x + 8.5, y + 8.5, width - 17, height - 17, 14);
-}
-
-function drawHiddenCell(graphics) {
-  graphics.fillStyle(RETRO_COLORS.hiddenBase, 0.9);
-  graphics.fillRect(0, 0, CELL_SIZE, CELL_SIZE);
-  graphics.fillStyle(RETRO_COLORS.hiddenStripe, 0.72);
-  graphics.fillRect(0, 3, CELL_SIZE, 2);
-  graphics.fillRect(0, 10, CELL_SIZE, 2);
-  graphics.fillStyle(RETRO_COLORS.hiddenDot, 0.8);
-  graphics.fillRect(3, 1, 2, 2);
-  graphics.fillRect(10, 6, 2, 2);
-  graphics.fillRect(6, 12, 2, 2);
-}
-
-function drawRevealedCell(graphics) {
-  graphics.fillStyle(RETRO_COLORS.revealedTint, 0.1);
-  graphics.fillRect(0, 0, CELL_SIZE, CELL_SIZE);
-  graphics.fillStyle(RETRO_COLORS.revealedStripe, 0.11);
-  graphics.fillRect(0, 0, CELL_SIZE, 2);
-  graphics.fillRect(0, 8, CELL_SIZE, 1);
-  graphics.fillRect(0, 15, CELL_SIZE, 1);
-  graphics.fillStyle(0xffffff, 0.08);
-  graphics.fillRect(1, 1, 3, 3);
-  graphics.fillRect(11, 10, 2, 2);
-}
-
-function drawBoundaryCell(graphics) {
-  graphics.fillStyle(RETRO_COLORS.boundaryBase, 0.96);
-  graphics.fillRect(0, 0, CELL_SIZE, CELL_SIZE);
-  graphics.fillStyle(RETRO_COLORS.boundaryShadow, 0.95);
-  graphics.fillRect(1, 1, CELL_SIZE - 2, CELL_SIZE - 2);
-  graphics.lineStyle(3, RETRO_COLORS.boundaryGlow, 0.98);
-  graphics.strokeRect(1.5, 1.5, CELL_SIZE - 3, CELL_SIZE - 3);
-  graphics.lineStyle(1, 0xffffff, 0.42);
-  graphics.strokeRect(4.5, 4.5, CELL_SIZE - 9, CELL_SIZE - 9);
-}
-
-function drawTrailCell(graphics, alternatePhase) {
-  graphics.fillStyle(RETRO_COLORS.trailShadow, 0.95);
-  graphics.fillRect(0, 0, CELL_SIZE, CELL_SIZE);
-  graphics.fillStyle(RETRO_COLORS.trailBase, 1);
-  graphics.fillRect(2, 2, CELL_SIZE - 4, CELL_SIZE - 4);
-  graphics.fillStyle(RETRO_COLORS.trailStripe, alternatePhase ? 0.74 : 0.92);
-  graphics.fillRect(3, alternatePhase ? 4 : 3, CELL_SIZE - 6, 3);
-  graphics.fillRect(3, alternatePhase ? 10 : 11, CELL_SIZE - 6, 2);
-  graphics.lineStyle(1, 0xffffff, alternatePhase ? 0.22 : 0.34);
-  graphics.strokeRect(2.5, 2.5, CELL_SIZE - 5, CELL_SIZE - 5);
 }
 
 function drawOtter(graphics) {
