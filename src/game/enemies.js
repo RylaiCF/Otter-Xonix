@@ -58,14 +58,19 @@ export function createEnemyRoster(levelConfig) {
   return [...ferrets, ...chickens];
 }
 
-export function resetEnemies(enemies, motionTimeMs = 0) {
+export function resetEnemies(enemies, playfield, motionTimeMs = 0) {
+  const occupiedCellIds = new Set();
+
   enemies.forEach((enemy) => {
-    enemy.x = enemy.spawn.x;
-    enemy.y = enemy.spawn.y;
-    enemy.currentDirection = enemy.spawn.direction;
-    enemy.directionPriority = rotateDirectionPriority(enemy.spawn.direction);
+    const resetState = resolveEnemyResetState(enemy, playfield, occupiedCellIds);
+
+    enemy.x = resetState.x;
+    enemy.y = resetState.y;
+    enemy.currentDirection = resetState.direction;
+    enemy.directionPriority = rotateDirectionPriority(resetState.direction);
     enemy.moveAccumulatorMs = 0;
     snapMotionToGrid(enemy, motionTimeMs);
+    occupiedCellIds.add(createCellId(enemy.x, enemy.y));
   });
 
   return enemies;
@@ -127,9 +132,17 @@ export function findEnemyCollisions(enemies, playfield, player) {
 }
 
 export function getFerretPreservationSeeds(enemies) {
-  return enemies
+  const seeds = [];
+  const seen = new Set();
+
+  enemies
     .filter((enemy) => enemy.kind === ENEMY_KINDS.FERRET)
-    .map(({ x, y }) => ({ x, y }));
+    .forEach((enemy) => {
+      addPreservationSeed(seeds, seen, enemy.x, enemy.y);
+      addPreservationSeed(seeds, seen, enemy.previousX, enemy.previousY);
+    });
+
+  return seeds;
 }
 
 function resolveEnemyDirection(enemy, playfield) {
@@ -152,6 +165,36 @@ function resolveEnemyDirection(enemy, playfield) {
   }
 
   return legalDirections[0] ?? null;
+}
+
+function resolveEnemyResetState(enemy, playfield, occupiedCellIds) {
+  for (const candidate of getRespawnCandidateCells(playfield, enemy.spawn.x, enemy.spawn.y)) {
+    if (occupiedCellIds.has(createCellId(candidate.x, candidate.y))) {
+      continue;
+    }
+
+    if (!isEnemyRespawnCellLegal(enemy.kind, playfield, candidate.x, candidate.y)) {
+      continue;
+    }
+
+    const direction = resolveRespawnDirection(enemy, playfield, candidate.x, candidate.y);
+
+    if (!direction) {
+      continue;
+    }
+
+    return {
+      x: candidate.x,
+      y: candidate.y,
+      direction,
+    };
+  }
+
+  return {
+    x: enemy.spawn.x,
+    y: enemy.spawn.y,
+    direction: enemy.spawn.direction,
+  };
 }
 
 function canEnemyMove(enemy, playfield, directionName) {
@@ -187,6 +230,64 @@ function canEnemyMove(enemy, playfield, directionName) {
     legalStates.has(getCellState(playfield, horizontalNeighbor.x, horizontalNeighbor.y)) &&
     legalStates.has(getCellState(playfield, verticalNeighbor.x, verticalNeighbor.y))
   );
+}
+
+function isEnemyRespawnCellLegal(kind, playfield, x, y) {
+  const legalStates = LEGAL_STATES_BY_KIND[kind];
+
+  return Boolean(legalStates?.has(getCellState(playfield, x, y)));
+}
+
+function resolveRespawnDirection(enemy, playfield, x, y) {
+  const probe = {
+    kind: enemy.kind,
+    x,
+    y,
+  };
+  const directionCandidates = buildRespawnDirectionCandidates(enemy.spawn.direction);
+
+  for (const directionName of directionCandidates) {
+    if (canEnemyMove(probe, playfield, directionName)) {
+      return directionName;
+    }
+  }
+
+  return null;
+}
+
+function buildRespawnDirectionCandidates(preferredDirection) {
+  return [preferredDirection, ...DIRECTION_PRIORITY].filter(
+    (directionName, index, values) =>
+      Boolean(directionName) && values.indexOf(directionName) === index,
+  );
+}
+
+function getRespawnCandidateCells(playfield, originX, originY) {
+  const candidates = [];
+
+  for (let y = 0; y < playfield.height; y += 1) {
+    for (let x = 0; x < playfield.width; x += 1) {
+      candidates.push({
+        x,
+        y,
+        distance: Math.abs(x - originX) + Math.abs(y - originY),
+      });
+    }
+  }
+
+  candidates.sort((left, right) => {
+    if (left.distance !== right.distance) {
+      return left.distance - right.distance;
+    }
+
+    if (left.y !== right.y) {
+      return left.y - right.y;
+    }
+
+    return left.x - right.x;
+  });
+
+  return candidates;
 }
 
 function rotateDirectionPriority(startDirection) {
@@ -230,4 +331,23 @@ function resolveEnemyMoveInterval(speed) {
   const normalizedSpeed = Number.isFinite(speed) && speed > 0 ? speed : 1;
 
   return STEP_INTERVAL / normalizedSpeed;
+}
+
+function addPreservationSeed(seeds, seen, x, y) {
+  if (!Number.isInteger(x) || !Number.isInteger(y)) {
+    return;
+  }
+
+  const seedId = `${x},${y}`;
+
+  if (seen.has(seedId)) {
+    return;
+  }
+
+  seen.add(seedId);
+  seeds.push({ x, y });
+}
+
+function createCellId(x, y) {
+  return `${x},${y}`;
 }

@@ -12,23 +12,24 @@ export function resolveTerritoryCapture(
   const preservedHiddenSeeds = options.preservedHiddenSeeds ?? [];
   const revealedTrailCells = dedupeCells(trailCells);
   const hiddenComponents = findHiddenComponents(playfield);
-  const preservedComponentIndexes = resolvePreservedComponentIndexes(
+  const preservedComponentState = resolvePreservedComponentIndexes(
     hiddenComponents,
     preservedHiddenSeeds,
   );
   const capturedCells = hiddenComponents.flatMap((component, index) =>
-    preservedComponentIndexes.has(index) ? [] : component,
+    preservedComponentState.indexes.has(index) ? [] : component,
   );
   const revealedCells = dedupeCells([...revealedTrailCells, ...capturedCells]);
   const revealStats = calculatePostCaptureRevealStats(playfield, revealedCells);
   const preservedHiddenCells = hiddenComponents.flatMap((component, index) =>
-    preservedComponentIndexes.has(index) ? component : [],
+    preservedComponentState.indexes.has(index) ? component : [],
   );
 
   return {
     revealedCells,
     revealedTrailCells,
     capturedCells,
+    fillSuppressed: preservedComponentState.fillSuppressed,
     preservedHiddenCells,
     revealStats,
     levelComplete: revealStats.percent >= revealTargetPercent,
@@ -110,6 +111,7 @@ function findLargestComponentIndex(components) {
 
 function resolvePreservedComponentIndexes(components, preservedHiddenSeeds) {
   const componentLookup = new Map();
+  const hasPreservationSeeds = preservedHiddenSeeds.length > 0;
 
   components.forEach((component, index) => {
     component.forEach(({ x, y }) => {
@@ -128,7 +130,17 @@ function resolvePreservedComponentIndexes(components, preservedHiddenSeeds) {
   });
 
   if (preservedIndexes.size > 0) {
-    return preservedIndexes;
+    return { indexes: preservedIndexes, fillSuppressed: false };
+  }
+
+  if (hasPreservationSeeds && components.length > 0) {
+    components.forEach((component, index) => {
+      if (component.length > 0) {
+        preservedIndexes.add(index);
+      }
+    });
+
+    return { indexes: preservedIndexes, fillSuppressed: true };
   }
 
   const fallbackIndex = findLargestComponentIndex(components);
@@ -137,7 +149,7 @@ function resolvePreservedComponentIndexes(components, preservedHiddenSeeds) {
     preservedIndexes.add(fallbackIndex);
   }
 
-  return preservedIndexes;
+  return { indexes: preservedIndexes, fillSuppressed: false };
 }
 
 function calculatePostCaptureRevealStats(playfield, revealedCells) {

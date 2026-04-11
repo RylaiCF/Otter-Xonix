@@ -57,9 +57,9 @@ The current build keeps the grid-first architecture and layers presentation, aud
 - `GameScene` advances simulation through a small fixed-step accumulator and caps catch-up work per frame so short frame drops do not turn into large visible bursts.
 - Enemy speed tuning is handled through per-enemy time accumulators and move intervals, preserving grid rules while keeping the visual cadence more even.
 - Visual movement uses time-based motion segments from the last logical position to the current target cell so otters, ferrets, and chickens glide without changing collision or capture rules.
-- Player movement reports closed trails without owning flood-fill resolution.
-- Enemy routing stays in its own module, builds a roster from centralized level config, and uses diagonal-only pathing with no corner cutting for both ferrets and chickens.
-- Territory capture remains a pure hidden-component analysis and still accepts ferret anchor cells so hidden ownership follows enemy positions after captures.
+- Player movement reports closed trails, self-collision failures, and ignored immediate reverse-inputs without owning flood-fill resolution.
+- Enemy routing stays in its own module, builds a roster from centralized level config, uses diagonal-only pathing with no corner cutting for both ferrets and chickens, and relocates life-loss respawns to the nearest legal territory when captured space invalidates a preset spawn cell.
+- Territory capture remains a pure hidden-component analysis, accepts conservative ferret anchor cells from current and previous enemy positions, and suppresses hidden-area fill when ferret ownership cannot be mapped safely.
 - Run state now carries cumulative elapsed time alongside current level selection and lives.
 - Audio cues are synthesized at runtime through a small shared manager so menu and gameplay scenes can trigger feedback without asset-loading complexity.
 - `GameScene` remains the single source of HUD snapshot data while `hudRenderer.js` updates the external DOM strip and `boardRenderer.js` stays focused on canvas presentation.

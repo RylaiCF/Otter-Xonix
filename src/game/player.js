@@ -21,6 +21,13 @@ export const DIRECTIONS = {
   right: { name: 'right', dx: 1, dy: 0 },
 };
 
+const OPPOSITE_DIRECTIONS = {
+  up: 'down',
+  down: 'up',
+  left: 'right',
+  right: 'left',
+};
+
 const DIRECTION_KEYS = {
   ArrowUp: 'up',
   KeyW: 'up',
@@ -77,12 +84,29 @@ export function stepPlayer(
     inputState.requestedDirection = null;
   }
 
-  const directionName = resolveDirection(player, playfield);
+  const directionResult = resolveDirection(player, playfield);
+  const directionName = directionResult.directionName;
+
+  if (directionResult.selfCollision) {
+    player.currentDirection = null;
+    player.queuedDirection = null;
+    return {
+      moved: false,
+      trailClosed: false,
+      closedTrailCells: [],
+      selfCollision: true,
+    };
+  }
 
   if (!directionName) {
     player.currentDirection = null;
     player.queuedDirection = null;
-    return { moved: false, trailClosed: false, closedTrailCells: [] };
+    return {
+      moved: false,
+      trailClosed: false,
+      closedTrailCells: [],
+      selfCollision: false,
+    };
   }
 
   const direction = DIRECTIONS[directionName];
@@ -102,10 +126,16 @@ export function stepPlayer(
         moved: true,
         trailClosed: true,
         closedTrailCells: [...player.trailCells],
+        selfCollision: false,
       };
     }
 
-    return { moved: true, trailClosed: false, closedTrailCells: [] };
+    return {
+      moved: true,
+      trailClosed: false,
+      closedTrailCells: [],
+      selfCollision: false,
+    };
   }
 
   if (nextState === CELL_STATES.HIDDEN) {
@@ -115,7 +145,12 @@ export function stepPlayer(
     player.isTrailActive = true;
   }
 
-  return { moved: true, trailClosed: false, closedTrailCells: [] };
+  return {
+    moved: true,
+    trailClosed: false,
+    closedTrailCells: [],
+    selfCollision: false,
+  };
 }
 
 export function resetPlayerTrail(player) {
@@ -163,17 +198,27 @@ function resolveDirection(player, playfield) {
   );
 
   for (const directionName of candidates) {
-    if (canMove(player, playfield, directionName)) {
-      return directionName;
+    const moveResult = inspectMove(player, playfield, directionName);
+
+    if (moveResult.selfCollision) {
+      if (shouldIgnoreReverseIntoTrail(player, playfield, directionName)) {
+        continue;
+      }
+
+      return { directionName: null, selfCollision: true };
+    }
+
+    if (moveResult.canMove) {
+      return { directionName, selfCollision: false };
     }
   }
 
-  return null;
+  return { directionName: null, selfCollision: false };
 }
 
-function canMove(player, playfield, directionName) {
+function inspectMove(player, playfield, directionName) {
   if (!directionName || !DIRECTIONS[directionName]) {
-    return false;
+    return { canMove: false, selfCollision: false };
   }
 
   const direction = DIRECTIONS[directionName];
@@ -181,18 +226,42 @@ function canMove(player, playfield, directionName) {
   const nextY = player.y + direction.dy;
 
   if (!isInsideGrid(nextX, nextY)) {
-    return false;
+    return { canMove: false, selfCollision: false };
   }
 
   const nextState = getCellState(playfield, nextX, nextY);
 
   if (nextState === CELL_STATES.ACTIVE_TRAIL) {
-    return false;
+    return { canMove: false, selfCollision: true };
   }
 
   if (isSafeCell(playfield, player.x, player.y)) {
-    return isSafeState(nextState) || nextState === CELL_STATES.HIDDEN;
+    return {
+      canMove: isSafeState(nextState) || nextState === CELL_STATES.HIDDEN,
+      selfCollision: false,
+    };
   }
 
-  return isSafeState(nextState) || nextState === CELL_STATES.HIDDEN;
+  return {
+    canMove: isSafeState(nextState) || nextState === CELL_STATES.HIDDEN,
+    selfCollision: false,
+  };
+}
+
+function shouldIgnoreReverseIntoTrail(player, playfield, directionName) {
+  if (
+    !player.currentDirection ||
+    directionName !== player.queuedDirection ||
+    !isOppositeDirection(directionName, player.currentDirection)
+  ) {
+    return false;
+  }
+
+  const currentMoveResult = inspectMove(player, playfield, player.currentDirection);
+
+  return currentMoveResult.canMove && !currentMoveResult.selfCollision;
+}
+
+function isOppositeDirection(directionName, currentDirection) {
+  return OPPOSITE_DIRECTIONS[directionName] === currentDirection;
 }

@@ -277,6 +277,7 @@ export class GameScene extends Phaser.Scene {
     this.lastCaptureSummary = {
       trailCells: captureResult.revealedTrailCells.length,
       capturedCells: captureResult.capturedCells.length,
+      fillSuppressed: captureResult.fillSuppressed,
       revealedCells: captureResult.revealedCells.length,
       preservedHiddenCells: captureResult.preservedHiddenCells.length,
     };
@@ -308,7 +309,7 @@ export class GameScene extends Phaser.Scene {
 
     this.lives -= 1;
     clearPlayerTrail(this.playfield, this.player);
-    resetEnemies(this.enemies, resetTimeMs);
+    resetEnemies(this.enemies, this.playfield, resetTimeMs);
     this.player.x = PLAYER_START.x;
     this.player.y = PLAYER_START.y;
     this.resetSimulationClock(resetTimeMs);
@@ -507,6 +508,7 @@ export class GameScene extends Phaser.Scene {
       moved: false,
       trailClosed: false,
       closedTrailCells: [],
+      selfCollision: false,
     };
 
     this.playerStepAccumulatorMs += stepDeltaMs;
@@ -520,6 +522,17 @@ export class GameScene extends Phaser.Scene {
         simulationTimeMs - this.playerStepAccumulatorMs,
         STEP_INTERVAL,
       );
+    }
+
+    if (playerStepResult.selfCollision) {
+      this.handleLifeLoss({
+        playerHit: false,
+        playerHitEnemies: [],
+        selfCollision: true,
+        trailHit: false,
+        trailHitEnemies: [],
+      });
+      return true;
     }
 
     const preEnemyStepCollision = findEnemyCollisions(
@@ -601,6 +614,10 @@ export class GameScene extends Phaser.Scene {
 }
 
 function resolveDeathReason(collisionResult) {
+  if (collisionResult.selfCollision) {
+    return 'self collision';
+  }
+
   if (collisionResult.trailHit && collisionResult.playerHit) {
     return 'trail hit and direct collision';
   }

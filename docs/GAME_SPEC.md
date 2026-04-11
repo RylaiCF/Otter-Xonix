@@ -33,12 +33,15 @@ This repository is in the final stabilization milestone. The current build inclu
 - visually smoothed otter, ferret, and chicken movement layered over the same fixed-step grid logic
 - a capped fixed-step simulation loop that reduces visible burst catch-up after short frame drops
 - active trail creation while moving from safe territory into hidden territory
+- entering the otter's own active trail counts as immediate life loss, except for an ignored immediate reverse-input back into the adjacent trail cell while valid forward movement continues
 - territory capture resolution using a grid-based flood fill
+- territory capture preserves every hidden region connected to ferrets, and ambiguous ferret ownership suppresses hidden-area fill until level-complete reveal
 - reveal percentage tracking with a 75% completion threshold on every level
 - a centralized 5-level configuration with per-level background art and enemy tuning
 - config-driven ferret and chicken counts with mild speed scaling across levels
 - strictly diagonal ferret routing through hidden and active-trail cells
 - strictly diagonal chicken routing through revealed cells and the safe boundary
+- enemy respawns after life loss relocate to the nearest legal territory for each enemy type when the original spawn point has been captured
 - a shared-life run state with level-to-level carryover, bonus lives up to 5, and automatic level transitions
 - a compact gameplay HUD above the playfield that shows only life icons and the current level
 - a brief level-complete pause that fully reveals the current image and hides gameplay characters before the automatic transition
@@ -62,7 +65,7 @@ The current build still does not implement:
 - Reveal image regions after successful enclosure
 - Complete the level when revealed area reaches the target threshold
 - Give enemy behavior clear territory ownership rules
-- Reset the otter cleanly when an enemy hits the avatar or an unfinished trail
+- Reset the otter cleanly when an enemy hits the avatar, an unfinished trail, or the otter re-enters its own active trail outside the ignored immediate reverse-input case
 
 ## Non-Goals For This Step
 
