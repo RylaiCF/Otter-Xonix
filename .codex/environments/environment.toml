@@ -8,7 +8,7 @@ script = ""
 [[actions]]
 name = "Run"
 icon = "run"
-command = "npm run dev"
+command = "node scripts/codex-managed-preview.mjs start"
 
 [[actions]]
 name = "Stop Preview"

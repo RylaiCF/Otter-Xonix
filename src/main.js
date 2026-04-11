@@ -14,7 +14,7 @@ app.innerHTML = `
         </p>
       </div>
       <p class="app-shell__status">
-        Milestone 7 build: retro visuals, cohesive overlays, and production-style presentation on top of the same gameplay loop.
+        Current build: a five-level retro arcade run with HUD, audio, and final stabilization polish.
       </p>
     </header>
 

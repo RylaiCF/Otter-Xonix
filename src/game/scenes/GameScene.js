@@ -64,6 +64,7 @@ export class GameScene extends Phaser.Scene {
     this.hud = null;
     this.timerStartedAtMs = 0;
     this.currentRunTimeMs = 0;
+    this.frozenRunTimeMs = null;
   }
 
   create(data = {}) {
@@ -91,6 +92,7 @@ export class GameScene extends Phaser.Scene {
     this.lastDeathSummary = null;
     this.lastCaptureSummary = null;
     this.transitionSummary = null;
+    this.frozenRunTimeMs = null;
     this.clearPendingTransition();
 
     this.registerKeyboardInput();
@@ -115,6 +117,17 @@ export class GameScene extends Phaser.Scene {
     }
 
     const playerStepResult = stepPlayer(this.player, this.playfield, this.inputState);
+    const preEnemyStepCollision = findEnemyCollisions(
+      this.enemies,
+      this.playfield,
+      this.player,
+    );
+
+    if (preEnemyStepCollision.trailHit || preEnemyStepCollision.playerHit) {
+      this.handleLifeLoss(preEnemyStepCollision);
+      this.nextStepAt = time + STEP_INTERVAL;
+      return;
+    }
 
     if (playerStepResult.trailClosed) {
       this.resolveClosedTrail(playerStepResult.closedTrailCells);
@@ -152,7 +165,15 @@ export class GameScene extends Phaser.Scene {
 
   registerKeyboardInput() {
     this.keyDownHandler = (event) => {
+      if (isHandledGameplayKey(event.code)) {
+        event.preventDefault();
+      }
+
       if (event.code === 'KeyM') {
+        if (event.repeat) {
+          return;
+        }
+
         resumeAudio(this.game);
 
         if (toggleSoundEnabled(this.game)) {
@@ -163,10 +184,17 @@ export class GameScene extends Phaser.Scene {
         return;
       }
 
-      resumeAudio(this.game);
-      applyKeyState(this.inputState, event.code, true);
+      const directionName = applyKeyState(this.inputState, event.code, true);
+
+      if (directionName) {
+        resumeAudio(this.game);
+      }
     };
     this.keyUpHandler = (event) => {
+      if (isMovementKey(event.code)) {
+        event.preventDefault();
+      }
+
       applyKeyState(this.inputState, event.code, false);
     };
 
@@ -349,6 +377,7 @@ export class GameScene extends Phaser.Scene {
   scheduleLevelTransition() {
     const nextLevelIndex = getNextLevelIndex(this.runState.levelIndex);
     const nextLives = Math.min(this.lives + 1, MAX_RUN_LIVES);
+    const totalTimeMs = this.freezeRunTimer();
 
     this.transitionSummary = {
       bonusAwarded: nextLives > this.lives,
@@ -361,7 +390,6 @@ export class GameScene extends Phaser.Scene {
 
     this.transitionEvent = this.time.delayedCall(LEVEL_COMPLETE_DELAY_MS, () => {
       const completedLevels = this.runState.completedLevels + 1;
-      const totalTimeMs = this.finalizeRunTimer();
 
       if (nextLevelIndex === null) {
         this.scene.start('BootScene', {
@@ -390,6 +418,11 @@ export class GameScene extends Phaser.Scene {
   }
 
   syncRunTimer(nowMs = getNowMs()) {
+    if (Number.isFinite(this.frozenRunTimeMs)) {
+      this.currentRunTimeMs = this.frozenRunTimeMs;
+      return this.currentRunTimeMs;
+    }
+
     this.currentRunTimeMs = getCurrentRunTimeMs(
       this.runState.elapsedTimeMs,
       this.timerStartedAtMs,
@@ -399,8 +432,19 @@ export class GameScene extends Phaser.Scene {
     return this.currentRunTimeMs;
   }
 
-  finalizeRunTimer(nowMs = getNowMs()) {
+  freezeRunTimer(nowMs = getNowMs()) {
     const totalTimeMs = this.syncRunTimer(nowMs);
+
+    this.frozenRunTimeMs = totalTimeMs;
+    this.runState.elapsedTimeMs = totalTimeMs;
+
+    return totalTimeMs;
+  }
+
+  finalizeRunTimer(nowMs = getNowMs()) {
+    const totalTimeMs = Number.isFinite(this.frozenRunTimeMs)
+      ? this.frozenRunTimeMs
+      : this.syncRunTimer(nowMs);
 
     this.runState.elapsedTimeMs = totalTimeMs;
     this.timerStartedAtMs = nowMs;
@@ -451,5 +495,22 @@ function isFreshRunState(runState) {
     runState.levelIndex === 0 &&
     runState.completedLevels === 0 &&
     runState.elapsedTimeMs === 0
+  );
+}
+
+function isHandledGameplayKey(code) {
+  return code === 'KeyM' || isMovementKey(code);
+}
+
+function isMovementKey(code) {
+  return (
+    code === 'ArrowUp' ||
+    code === 'ArrowDown' ||
+    code === 'ArrowLeft' ||
+    code === 'ArrowRight' ||
+    code === 'KeyW' ||
+    code === 'KeyA' ||
+    code === 'KeyS' ||
+    code === 'KeyD'
   );
 }

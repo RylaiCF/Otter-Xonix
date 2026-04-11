@@ -8,7 +8,7 @@ Otter Xonix is a desktop-only browser game project inspired by Xonix and Qix. Th
 - Phaser 3 is installed and mounted into the app
 - The running app shows a playable fixed-size gameplay scene with revealable level art
 - Keyboard movement, trail closure, and territory capture are implemented
-- Milestone 7 retro visuals are implemented with procedural sprites, styled territory states, and refreshed presentation screens
+- Retro visuals are implemented with procedural sprites, styled territory states, and refreshed presentation screens
 - One direction key press keeps the otter moving until redirected or blocked
 - Reveal progress updates after successful captures and drives a 5-level sequential run
 - Ferrets stay in hidden space while chickens patrol revealed space and the safe boundary
@@ -75,6 +75,6 @@ These npm scripts remain the default local workflow for developers outside Codex
 
 ## Audio Notes
 
-- The current milestone uses lightweight synthesized sound cues generated at runtime
+- The current build uses lightweight synthesized sound cues generated at runtime
 - No external audio dependencies are required
 - `public/audio/` remains available for future asset-based tuning if the project grows beyond simple effects

@@ -22,7 +22,7 @@ Otter Xonix is a 2D territory-reveal game inspired by Xonix and Qix. The player 
 
 ## Current Phase
 
-This repository is in the audio milestone. The current build includes:
+This repository is in the final stabilization milestone. The current build includes:
 
 - a grid-based playfield model
 - a fixed safe boundary start position

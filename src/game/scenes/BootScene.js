@@ -139,7 +139,15 @@ export class BootScene extends Phaser.Scene {
 
   registerStartInput() {
     this.startHandler = (event) => {
+      if (isHandledMenuKey(event.code)) {
+        event.preventDefault();
+      }
+
       if (event.code === 'KeyM') {
+        if (event.repeat) {
+          return;
+        }
+
         resumeAudio(this.game);
         const soundEnabled = toggleSoundEnabled(this.game);
 
@@ -312,4 +320,8 @@ function updateMenuDebugSnapshot(data) {
     soundEnabled: window.__otterXonixGame?.registry?.get?.('audioEnabled') ?? true,
     totalTimeMs: data.totalTimeMs ?? null,
   };
+}
+
+function isHandledMenuKey(code) {
+  return code === 'Enter' || code === 'Space' || code === 'KeyM';
 }

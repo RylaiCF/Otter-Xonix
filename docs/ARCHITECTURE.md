@@ -49,7 +49,7 @@ As gameplay is added, keep code grouped by behavior instead of by abstract engin
 
 ## Current Gameplay Structure
 
-Milestone 7 keeps the grid-first architecture and layers retro presentation on top of the existing HUD, timer, and progression flow.
+The current build keeps the grid-first architecture and layers presentation, audio, and stabilization fixes on top of the same HUD, timer, and progression flow.
 
 - The playfield uses explicit cell states for hidden, revealed, boundary, and active trail space while a level background sits underneath the grid overlay.
 - Board visuals are generated from procedural textures so the retro look stays lightweight and front-end only.
