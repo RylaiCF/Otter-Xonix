@@ -11,7 +11,7 @@ Use AI assistance to accelerate implementation while keeping the project coheren
 - Prefer simple JavaScript modules over abstract architecture
 - Do not add dependencies unless they are clearly justified
 - Keep the fixed desktop shell and project constraints intact unless the task changes them
-- For Codex Desktop smoke checks, prefer the managed preview actions referenced by `.codex/environments/environment.toml` instead of raw `npm run dev` on Windows
+- For Codex Desktop smoke checks, prefer the managed preview actions referenced by `.codex/environments/environment.toml` instead of raw `npm run dev`
 
 ## Documentation Hygiene
 
@@ -19,7 +19,7 @@ Use AI assistance to accelerate implementation while keeping the project coheren
 - Update `docs/ARCHITECTURE.md` when module boundaries or runtime flow change
 - Update `docs/GAME_SPEC.md` when game rules or scope change
 - Capture future testing outcomes in `docs/PLAYTEST_NOTES.md`
-- Keep Codex-specific run and cleanup instructions aligned with `.codex/environments/environment.toml` and the managed preview PID/log files
+- Keep Codex-specific run and cleanup instructions aligned with `.codex/environments/environment.toml`, `scripts/codex-managed-preview.mjs`, and the managed preview PID/log files
 
 ## Suggested Session Flow
 

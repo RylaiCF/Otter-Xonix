@@ -4,7 +4,7 @@
 
 The project is a front-end-only Phaser application served by Vite. There is no backend, no multiplayer layer, and no TypeScript build complexity. The architecture should stay lightweight until gameplay systems prove they need more structure.
 
-Codex Desktop uses a managed `vite preview` flow for smoke checks so sessions avoid the repo's `npm -> Git Bash` script-shell path on Windows.
+Codex Desktop uses a managed `vite preview` flow for smoke checks so sessions avoid the repo's `npm` script-shell path and stay portable across developer environments.
 
 ## Current Runtime Layout
 
@@ -34,7 +34,7 @@ Codex Desktop uses a managed `vite preview` flow for smoke checks so sessions av
 ## Local Tooling Flow
 
 - Standard local development still uses `npm run dev`, `npm run build`, and `npm run preview`
-- Codex Desktop `Run` uses `.codex/environments/environment.toml` to launch preview directly through PowerShell and `Start-Process`
+- Codex Desktop `Run` uses `.codex/environments/environment.toml` to launch `node scripts/codex-managed-preview.mjs start`
 - The managed preview flow tracks `.codex-preview.pid`, `.codex-preview.out.log`, and `.codex-preview.err.log`
 - Cleanup is limited to PID and log files created by that managed Codex flow
 
