@@ -1,6 +1,7 @@
 :root {
   --game-width: 1024px;
   --game-height: 768px;
+  --hud-height: 60px;
   --frame-padding: 16px;
   --frame-border: 1px;
   font-family: 'Palatino Linotype', 'Book Antiqua', serif;
@@ -141,9 +142,11 @@ p {
 
 .game-frame {
   width: calc(var(--game-width) + var(--frame-padding) * 2 + var(--frame-border) * 2);
-  height: calc(var(--game-height) + var(--frame-padding) * 2 + var(--frame-border) * 2);
   margin: 0 auto;
   padding: var(--frame-padding);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
   border-radius: 28px;
   background:
     linear-gradient(135deg, rgba(255, 214, 117, 0.18), rgba(97, 183, 167, 0.06)),
@@ -155,10 +158,72 @@ p {
     0 18px 40px rgba(0, 0, 0, 0.34);
 }
 
+.game-frame__hud {
+  width: var(--game-width);
+  min-height: var(--hud-height);
+  padding: 14px 18px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: 16px;
+  border: 1px solid rgba(214, 236, 221, 0.16);
+  background:
+    linear-gradient(180deg, rgba(14, 31, 37, 0.96), rgba(7, 14, 18, 0.98)),
+    rgba(8, 18, 18, 0.92);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    inset 0 0 0 1px rgba(255, 214, 117, 0.08);
+}
+
+.game-frame__hud.is-hidden {
+  display: none;
+}
+
+.game-frame__hud-lives {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+}
+
+.game-frame__life-icon {
+  width: 18px;
+  height: 18px;
+  display: inline-block;
+  transform: rotate(45deg);
+  border-radius: 4px 10px 10px 10px;
+  border: 1px solid rgba(255, 245, 220, 0.35);
+  background:
+    radial-gradient(circle at 32% 32%, rgba(255, 255, 255, 0.52), transparent 32%),
+    linear-gradient(180deg, rgba(255, 221, 120, 0.96), rgba(192, 132, 52, 0.94));
+  box-shadow:
+    0 0 10px rgba(255, 192, 92, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.game-frame__life-icon.is-empty {
+  opacity: 0.22;
+  background:
+    radial-gradient(circle at 32% 32%, rgba(255, 255, 255, 0.16), transparent 32%),
+    linear-gradient(180deg, rgba(80, 108, 115, 0.7), rgba(38, 54, 58, 0.86));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.game-frame__hud-level {
+  font-family: 'Lucida Console', 'Courier New', monospace;
+  font-size: 1rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: #fff3c8;
+  text-align: right;
+  white-space: nowrap;
+}
+
 .game-frame__viewport {
   width: var(--game-width);
   height: var(--game-height);
   overflow: hidden;
+  flex: 0 0 auto;
   border-radius: 14px;
   border: 1px solid rgba(214, 236, 221, 0.2);
   box-shadow:

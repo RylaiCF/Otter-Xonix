@@ -26,6 +26,10 @@ app.innerHTML = `
         <span>Vanilla JavaScript + Phaser 3 + Vite</span>
       </div>
       <div class="game-frame">
+        <div class="game-frame__hud is-hidden" id="game-hud" aria-live="polite">
+          <div class="game-frame__hud-lives" id="game-hud-lives" aria-label="Lives"></div>
+          <div class="game-frame__hud-level" id="game-hud-level">LEVEL 1</div>
+        </div>
         <div
           id="game-container"
           class="game-frame__viewport"

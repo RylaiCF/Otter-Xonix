@@ -26,26 +26,11 @@ export function createBoardRenderer(scene) {
     .setDepth(2)
     .setDisplaySize(24, 24);
 
-  const levelCompletePanel = scene.add.graphics().setDepth(3).setVisible(false);
-  const levelCompleteText = scene.add
-    .text(scene.scale.width / 2, scene.scale.height / 2, '', {
-      fontFamily: '"Lucida Console", "Courier New", monospace',
-      fontSize: '22px',
-      color: RETRO_COLORS.textPrimary,
-      align: 'center',
-      lineSpacing: 10,
-    })
-    .setDepth(4)
-    .setOrigin(0.5)
-    .setVisible(false);
-
   return {
     boardGraphics,
     boardHeight,
     boardWidth,
     enemySprites: new Map(),
-    levelCompletePanel,
-    levelCompleteText,
     playerSprite,
     scene,
     trailHeadGraphics,
@@ -53,11 +38,7 @@ export function createBoardRenderer(scene) {
 }
 
 export function renderBoardScene(renderer, playfield, player, sceneState = {}) {
-  const { boardGraphics, boardWidth, boardHeight, levelCompletePanel, levelCompleteText } = renderer;
-  const enemies = sceneState.enemies ?? [];
-  const revealStats = sceneState.revealStats ?? { percent: 0 };
-  const levelNumber = sceneState.levelNumber ?? 1;
-  const transitionSummary = sceneState.transitionSummary ?? null;
+  const { boardGraphics, boardWidth, boardHeight } = renderer;
   const trailBrightPhase = Math.floor(renderer.scene.time.now / 180) % 2 === 0;
 
   boardGraphics.clear();
@@ -68,21 +49,14 @@ export function renderBoardScene(renderer, playfield, player, sceneState = {}) {
   });
 
   drawBoardBorder(boardGraphics, boardWidth, boardHeight);
+}
 
+export function renderDynamicEntities(renderer, player, enemies, sceneState = {}) {
   if (sceneState.levelComplete) {
-    drawLevelCompletePanel(levelCompletePanel, transitionSummary);
-    levelCompleteText.setText(buildLevelCompleteCopy(levelNumber, revealStats, transitionSummary));
-    levelCompletePanel.setVisible(true);
-    levelCompleteText.setVisible(true);
+    hideDynamicEntities(renderer);
     return;
   }
 
-  levelCompletePanel.clear();
-  levelCompletePanel.setVisible(false);
-  levelCompleteText.setVisible(false);
-}
-
-export function renderDynamicEntities(renderer, player, enemies) {
   renderTrailHeadOverlay(renderer, player);
   updateEnemySprites(renderer, enemies);
   updatePlayerSprite(renderer, player);
@@ -174,6 +148,14 @@ function drawBoundaryBands(graphics, boardWidth, boardHeight) {
   graphics.fillRect(boardWidth - bandThickness, bandThickness, bandThickness, innerHeight);
 }
 
+function hideDynamicEntities(renderer) {
+  renderer.trailHeadGraphics.clear();
+  renderer.playerSprite.setVisible(false);
+  renderer.enemySprites.forEach((sprite) => {
+    sprite.setVisible(false);
+  });
+}
+
 function updateEnemySprites(renderer, enemies) {
   const activeIds = new Set();
 
@@ -203,6 +185,7 @@ function updateEnemySprites(renderer, enemies) {
 }
 
 function updatePlayerSprite(renderer, player) {
+  renderer.playerSprite.setVisible(true);
   renderer.playerSprite.setPosition(
     getWorldPosition(player.renderX ?? player.x),
     getWorldPosition(player.renderY ?? player.y),
@@ -212,43 +195,6 @@ function updatePlayerSprite(renderer, player) {
 function drawBoardBorder(graphics, boardWidth, boardHeight) {
   graphics.lineStyle(3, RETRO_COLORS.boundaryGlow, 0.58);
   graphics.strokeRect(1.5, 1.5, boardWidth - 3, boardHeight - 3);
-}
-
-function drawLevelCompletePanel(graphics, transitionSummary) {
-  graphics.clear();
-
-  const accent = transitionSummary?.isFinal ? RETRO_COLORS.victory : RETRO_COLORS.warning;
-  graphics.fillStyle(RETRO_COLORS.backgroundDeep, 0.82);
-  graphics.fillRoundedRect(262, 276, 500, 176, 24);
-  graphics.fillStyle(RETRO_COLORS.panelFill, 0.92);
-  graphics.fillRoundedRect(276, 290, 472, 148, 18);
-  graphics.lineStyle(3, accent, 0.86);
-  graphics.strokeRoundedRect(262, 276, 500, 176, 24);
-  graphics.lineStyle(1, 0xffffff, 0.16);
-  graphics.strokeRoundedRect(276, 290, 472, 148, 18);
-}
-
-function buildLevelCompleteCopy(levelNumber, revealStats, transitionSummary) {
-  if (!transitionSummary) {
-    return `LEVEL ${levelNumber} COMPLETE\n${formatPercent(revealStats.percent)} REVEALED`;
-  }
-
-  const lifeCopy = transitionSummary.bonusAwarded
-    ? `BONUS LIFE  ${transitionSummary.nextLives}`
-    : `LIVES  ${transitionSummary.nextLives}`;
-  const nextCopy = transitionSummary.isFinal
-    ? 'PREPARING FINAL RESULTS'
-    : `NEXT STAGE  ${transitionSummary.nextLevelNumber}`;
-
-  return [
-    `LEVEL ${levelNumber} COMPLETE`,
-    `${formatPercent(revealStats.percent)} REVEALED`,
-    `${lifeCopy}  |  ${nextCopy}`,
-  ].join('\n');
-}
-
-function formatPercent(percent) {
-  return `${percent.toFixed(1)}%`;
 }
 
 function getWorldPosition(gridCoordinate) {

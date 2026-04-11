@@ -1,6 +1,6 @@
 export const STARTING_LIVES = 3;
 export const MAX_RUN_LIVES = 5;
-export const LEVEL_COMPLETE_DELAY_MS = 1600;
+export const LEVEL_COMPLETE_DELAY_MS = 2600;
 
 export const LEVELS = [
   {

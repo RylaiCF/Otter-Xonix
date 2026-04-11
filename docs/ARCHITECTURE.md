@@ -15,7 +15,7 @@ Codex Desktop uses a managed `vite preview` flow for smoke checks so sessions av
 - `src/game/createGame.js` creates and manages the Phaser game instance
 - `src/game/audioManager.js` centralizes lightweight synthesized sound cues, mute state, and scene-safe audio triggering
 - `src/game/retroStyle.js` centralizes the retro palette, procedural textures, and shared panel styling helpers
-- `src/game/hudRenderer.js` renders the gameplay HUD from scene-provided state snapshots
+- `src/game/hudRenderer.js` renders the gameplay HUD into the DOM shell from scene-provided state snapshots
 - `src/game/levels.js` centralizes ordered level data, run defaults, and progression helpers
 - `src/game/enemies.js` owns deterministic enemy spawning, routing, and collision checks
 - `src/game/playfield.js` defines the grid model and cell-state helpers
@@ -23,9 +23,9 @@ Codex Desktop uses a managed `vite preview` flow for smoke checks so sessions av
 - `src/game/motion.js` owns shared helpers for time-based entity motion segments and smooth presentation between logical grid updates
 - `src/game/runTimer.js` owns pure helpers for cumulative run-time calculation and formatting
 - `src/game/territoryCapture.js` owns pure flood-fill territory resolution and reveal progress calculation
-- `src/game/boardRenderer.js` draws the production board presentation, territory states, entities, and level-complete overlay
+- `src/game/boardRenderer.js` draws the production board presentation, territory states, entities, and the fully revealed level-complete board state with gameplay characters hidden during the pause
 - `src/game/scenes/BootScene.js` preloads level backgrounds and acts as the temporary main menu, Game Over return flow, and final win flow
-- `src/game/scenes/GameScene.js` composes the playfield, background reveal rendering, enemy rules, run-state progression, HUD snapshots, and retro presentation overlays
+- `src/game/scenes/GameScene.js` composes the playfield, background reveal rendering, enemy rules, run-state progression, HUD snapshots, and transition timing
 
 ## Asset Layout
 
@@ -53,7 +53,7 @@ As gameplay is added, keep code grouped by behavior instead of by abstract engin
 The current build keeps the grid-first architecture and layers presentation, audio, and stabilization fixes on top of the same HUD, timer, and progression flow.
 
 - The playfield uses explicit cell states for hidden, revealed, boundary, and active trail space, with a 2-cell-thick safe boundary around the playable interior while a level background sits underneath the grid overlay.
-- Board visuals use direct graphics overlays for territory states and procedural textures for characters and HUD so the retro look stays lightweight and front-end only.
+- Board visuals use direct graphics overlays for territory states and procedural textures for characters, while the compact HUD lives in the surrounding DOM shell.
 - `GameScene` advances simulation through a small fixed-step accumulator and caps catch-up work per frame so short frame drops do not turn into large visible bursts.
 - Enemy speed tuning is handled through per-enemy time accumulators and move intervals, preserving grid rules while keeping the visual cadence more even.
 - Visual movement uses time-based motion segments from the last logical position to the current target cell so otters, ferrets, and chickens glide without changing collision or capture rules.
@@ -62,7 +62,7 @@ The current build keeps the grid-first architecture and layers presentation, aud
 - Territory capture remains a pure hidden-component analysis and still accepts ferret anchor cells so hidden ownership follows enemy positions after captures.
 - Run state now carries cumulative elapsed time alongside current level selection and lives.
 - Audio cues are synthesized at runtime through a small shared manager so menu and gameplay scenes can trigger feedback without asset-loading complexity.
-- `GameScene` remains the single source of HUD snapshot data while `hudRenderer.js`, `boardRenderer.js`, and `retroStyle.js` stay focused on presentation.
+- `GameScene` remains the single source of HUD snapshot data while `hudRenderer.js` updates the external DOM strip and `boardRenderer.js` stays focused on canvas presentation.
 - Temporary win and Game Over flows receive summary payloads from `GameScene` so `BootScene` can show final run time without owning gameplay timing logic, while sharing the same palette and panel language as gameplay.
 - Sound enabled state is stored centrally and survives scene transitions, while cue-level cooldowns reduce noisy retriggering during repeated gameplay events.
 

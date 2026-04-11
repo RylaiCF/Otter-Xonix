@@ -40,7 +40,8 @@ This repository is in the final stabilization milestone. The current build inclu
 - strictly diagonal ferret routing through hidden and active-trail cells
 - strictly diagonal chicken routing through revealed cells and the safe boundary
 - a shared-life run state with level-to-level carryover, bonus lives up to 5, and automatic level transitions
-- a gameplay HUD that shows lives, revealed percentage, level, and total run time in a retro-arcade panel treatment
+- a compact gameplay HUD above the playfield that shows only life icons and the current level
+- a brief level-complete pause that fully reveals the current image and hides gameplay characters before the automatic transition
 - cumulative run timing that starts on a fresh run, continues across levels, and resets on a new menu start
 - procedural retro visuals for the otter, ferrets, chickens, territory states, and presentation overlays
 - lightweight synthesized retro-arcade sound cues for menu confirmation, run start, captures, life loss, level completion, Game Over, and final victory

@@ -69,7 +69,7 @@ Define level completion, level loading, and progression across multiple reveal t
 
 Add the basic play HUD and time tracking needed for playability and evaluation.
 
-- The HUD communicates lives, progress, and other core state without clutter.
+- The HUD communicates only the most important run state without obscuring the playfield.
 - A cumulative timer persists across levels within a run.
 - Timer behavior is paused and reset consistently at the correct moments.
 

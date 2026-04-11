@@ -115,6 +115,18 @@ export function getRevealStats(playfield) {
   };
 }
 
+export function getRevealableCells(playfield) {
+  const cells = [];
+
+  for (let y = BOUNDARY_THICKNESS; y < playfield.height - BOUNDARY_THICKNESS; y += 1) {
+    for (let x = BOUNDARY_THICKNESS; x < playfield.width - BOUNDARY_THICKNESS; x += 1) {
+      cells.push({ x, y });
+    }
+  }
+
+  return cells;
+}
+
 function isBoundaryCoordinate(x, y, width, height) {
   return (
     x < BOUNDARY_THICKNESS ||

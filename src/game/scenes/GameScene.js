@@ -10,7 +10,7 @@ import {
   renderBoardScene,
   renderDynamicEntities,
 } from '../boardRenderer.js';
-import { createHudRenderer, renderHud } from '../hudRenderer.js';
+import { createHudRenderer, hideHud, renderHud } from '../hudRenderer.js';
 import { updateMotion } from '../motion.js';
 import {
   createEnemyRoster,
@@ -44,6 +44,7 @@ import {
   CELL_STATES,
   createPlayfield,
   getCellState,
+  getRevealableCells,
   getRevealStats,
   setCellsState,
 } from '../playfield.js';
@@ -97,7 +98,7 @@ export class GameScene extends Phaser.Scene {
     this.currentRunTimeMs = this.runState.elapsedTimeMs;
     this.createBackgroundImage();
     this.renderer = createBoardRenderer(this);
-    this.hud = createHudRenderer(this);
+    this.hud = createHudRenderer();
     this.revealStats = getRevealStats(this.playfield);
     this.captureTargetPercent = this.activeLevel.revealTargetPercent;
     this.lives = this.runState.lives;
@@ -204,6 +205,7 @@ export class GameScene extends Phaser.Scene {
         this.backgroundMaskGraphics.destroy();
         this.backgroundMaskGraphics = null;
       }
+      hideHud(this.hud);
       this.clearPendingTransition();
     });
   }
@@ -285,6 +287,11 @@ export class GameScene extends Phaser.Scene {
 
     if (captureResult.levelComplete) {
       const freezeTimeMs = this.time.now;
+      const fullyRevealedCells = getRevealableCells(this.playfield);
+
+      setCellsState(this.playfield, fullyRevealedCells, CELL_STATES.REVEALED);
+      this.revealStats = getRevealStats(this.playfield);
+      this.lastCaptureSummary.revealedCells = this.revealStats.revealedCells;
 
       this.levelComplete = true;
       this.stopPlayerMotion(freezeTimeMs);
@@ -368,17 +375,15 @@ export class GameScene extends Phaser.Scene {
   }
 
   refreshDynamicEntityView() {
-    renderDynamicEntities(this.renderer, this.player, this.enemies);
+    renderDynamicEntities(this.renderer, this.player, this.enemies, {
+      levelComplete: this.levelComplete,
+    });
   }
 
   refreshHudView() {
     const changed = renderHud(this.hud, {
       lives: this.lives,
-      revealPercent: this.revealStats.percent,
       levelNumber: this.activeLevel.index + 1,
-      soundEnabled: isSoundEnabled(this.game),
-      totalLevels: getTotalLevelCount(),
-      totalTimeMs: this.currentRunTimeMs,
     });
 
     if (changed) {

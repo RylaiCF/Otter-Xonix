@@ -12,6 +12,7 @@ import {
   drawPanelFrame,
   ensureRetroTextures,
 } from '../retroStyle.js';
+import { hideHud } from '../hudRenderer.js';
 import { formatRunTime } from '../runTimer.js';
 
 export class BootScene extends Phaser.Scene {
@@ -39,6 +40,7 @@ export class BootScene extends Phaser.Scene {
     const graphics = this.add.graphics();
 
     ensureRetroTextures(this);
+    hideHud();
     updateMenuDebugSnapshot(data);
     this.cameras.main.setBackgroundColor(RETRO_COLORS.background);
 
