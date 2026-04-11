@@ -11,6 +11,7 @@ The project is a front-end-only Phaser application served by Vite. There is no b
 - `src/style.css` owns the desktop presentation around the fixed-size canvas
 - `src/game/config.js` defines the shared Phaser configuration
 - `src/game/createGame.js` creates and manages the Phaser game instance
+- `src/game/retroStyle.js` centralizes the retro palette, procedural textures, and shared panel styling helpers
 - `src/game/hudRenderer.js` renders the gameplay HUD from scene-provided state snapshots
 - `src/game/levels.js` centralizes ordered level data, run defaults, and progression helpers
 - `src/game/enemies.js` owns deterministic enemy spawning, routing, and collision checks
@@ -18,9 +19,9 @@ The project is a front-end-only Phaser application served by Vite. There is no b
 - `src/game/player.js` owns player input state and step-based movement rules
 - `src/game/runTimer.js` owns pure helpers for cumulative run-time calculation and formatting
 - `src/game/territoryCapture.js` owns pure flood-fill territory resolution and reveal progress calculation
-- `src/game/debugRenderer.js` draws the board and debug overlay
+- `src/game/boardRenderer.js` draws the production board presentation, territory states, entities, and level-complete overlay
 - `src/game/scenes/BootScene.js` preloads level backgrounds and acts as the temporary main menu, Game Over return flow, and final win flow
-- `src/game/scenes/GameScene.js` composes the playfield, background reveal rendering, enemy rules, run-state progression, HUD snapshots, and debug overlay
+- `src/game/scenes/GameScene.js` composes the playfield, background reveal rendering, enemy rules, run-state progression, HUD snapshots, and retro presentation overlays
 
 ## Asset Layout
 
@@ -38,16 +39,17 @@ As gameplay is added, keep code grouped by behavior instead of by abstract engin
 
 ## Current Gameplay Structure
 
-Milestone 6 keeps the grid-first architecture and layers HUD presentation and cumulative run timing on top of the existing progression flow.
+Milestone 7 keeps the grid-first architecture and layers retro presentation on top of the existing HUD, timer, and progression flow.
 
 - The playfield uses explicit cell states for hidden, revealed, boundary, and active trail space while a level background sits underneath the grid overlay.
+- Board visuals are generated from procedural textures so the retro look stays lightweight and front-end only.
 - The scene advances the otter and enemies in fixed time steps, while enemy speed tuning is handled through deterministic per-enemy accumulators.
 - Player movement reports closed trails without owning flood-fill resolution.
 - Enemy routing stays in its own module and now builds a roster from centralized level config instead of hardcoded single-level definitions.
 - Territory capture remains a pure hidden-component analysis and still accepts ferret anchor cells so hidden ownership follows enemy positions after captures.
 - Run state now carries cumulative elapsed time alongside current level selection and lives.
-- `GameScene` remains the single source of HUD snapshot data while `hudRenderer.js` stays focused on presentation.
-- Temporary win and Game Over flows receive summary payloads from `GameScene` so `BootScene` can show final run time without owning gameplay timing logic.
+- `GameScene` remains the single source of HUD snapshot data while `hudRenderer.js`, `boardRenderer.js`, and `retroStyle.js` stay focused on presentation.
+- Temporary win and Game Over flows receive summary payloads from `GameScene` so `BootScene` can show final run time without owning gameplay timing logic, while sharing the same palette and panel language as gameplay.
 
 ## Guardrails
 

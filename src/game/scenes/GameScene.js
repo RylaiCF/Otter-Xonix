@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { createDebugRenderer, renderDebugScene } from '../debugRenderer.js';
+import { createBoardRenderer, renderBoardScene } from '../boardRenderer.js';
 import { createHudRenderer, renderHud } from '../hudRenderer.js';
 import {
   createEnemyRoster,
@@ -33,6 +33,7 @@ import {
   getRevealStats,
   setCellsState,
 } from '../playfield.js';
+import { RETRO_COLORS, ensureRetroTextures } from '../retroStyle.js';
 import { getCurrentRunTimeMs } from '../runTimer.js';
 import { resolveTerritoryCapture } from '../territoryCapture.js';
 
@@ -61,7 +62,8 @@ export class GameScene extends Phaser.Scene {
     this.runState = normalizeRunState(data);
     this.activeLevel = getLevelConfig(this.runState.levelIndex);
 
-    this.cameras.main.setBackgroundColor('#081313');
+    ensureRetroTextures(this);
+    this.cameras.main.setBackgroundColor(RETRO_COLORS.background);
 
     this.playfield = createPlayfield();
     this.player = createPlayerState();
@@ -70,7 +72,7 @@ export class GameScene extends Phaser.Scene {
     this.timerStartedAtMs = getNowMs();
     this.currentRunTimeMs = this.runState.elapsedTimeMs;
     this.createBackgroundImage();
-    this.renderer = createDebugRenderer(this);
+    this.renderer = createBoardRenderer(this);
     this.hud = createHudRenderer(this);
     this.revealStats = getRevealStats(this.playfield);
     this.captureTargetPercent = this.activeLevel.revealTargetPercent;
@@ -84,7 +86,7 @@ export class GameScene extends Phaser.Scene {
     this.clearPendingTransition();
 
     this.registerKeyboardInput();
-    this.refreshDebugView();
+    this.refreshBoardView();
     this.refreshHudView();
   }
 
@@ -107,7 +109,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     if (this.levelComplete) {
-      this.refreshDebugView();
+      this.refreshBoardView();
       this.nextStepAt = time + STEP_INTERVAL;
       return;
     }
@@ -130,7 +132,7 @@ export class GameScene extends Phaser.Scene {
       playerStepResult.trailClosed ||
       enemyStepResult.moved
     ) {
-      this.refreshDebugView();
+      this.refreshBoardView();
     }
 
     this.nextStepAt = time + STEP_INTERVAL;
@@ -256,7 +258,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
-    this.refreshDebugView();
+    this.refreshBoardView();
     this.refreshHudView();
   }
 
@@ -266,8 +268,8 @@ export class GameScene extends Phaser.Scene {
     this.inputState.requestedDirection = null;
   }
 
-  refreshDebugView() {
-    renderDebugScene(this.renderer, this.playfield, this.player, {
+  refreshBoardView() {
+    renderBoardScene(this.renderer, this.playfield, this.player, {
       captureTargetPercent: this.captureTargetPercent,
       enemies: this.enemies,
       gameOver: this.gameOver,
@@ -285,14 +287,17 @@ export class GameScene extends Phaser.Scene {
   }
 
   refreshHudView() {
-    renderHud(this.hud, {
+    const changed = renderHud(this.hud, {
       lives: this.lives,
       revealPercent: this.revealStats.percent,
       levelNumber: this.activeLevel.index + 1,
       totalLevels: getTotalLevelCount(),
       totalTimeMs: this.currentRunTimeMs,
     });
-    this.updateDebugSnapshot();
+
+    if (changed) {
+      this.updateDebugSnapshot();
+    }
   }
 
   createBackgroundImage() {
@@ -314,7 +319,7 @@ export class GameScene extends Phaser.Scene {
       nextLevelNumber: nextLevelIndex === null ? null : nextLevelIndex + 1,
       nextLives,
     };
-    this.refreshDebugView();
+    this.refreshBoardView();
 
     this.transitionEvent = this.time.delayedCall(LEVEL_COMPLETE_DELAY_MS, () => {
       const completedLevels = this.runState.completedLevels + 1;

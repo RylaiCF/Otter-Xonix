@@ -15,8 +15,8 @@ export function createGameConfig(parent) {
     scene: [BootScene, GameScene],
     banner: false,
     render: {
-      antialias: true,
-      pixelArt: false,
+      antialias: false,
+      pixelArt: true,
     },
     input: {
       keyboard: true,

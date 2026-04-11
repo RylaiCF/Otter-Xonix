@@ -74,7 +74,7 @@ Add the basic play HUD and time tracking needed for playability and evaluation.
 - Timer behavior is paused and reset consistently at the correct moments.
 
 ### 7. Retro Visuals
-**Status:** Planned
+**Status:** Done
 
 Bring the project closer to its intended portfolio-grade presentation without changing core rules.
 

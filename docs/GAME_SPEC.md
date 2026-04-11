@@ -22,7 +22,7 @@ Otter Xonix is a 2D territory-reveal game inspired by Xonix and Qix. The player 
 
 ## Current Phase
 
-This repository is in the HUD and cumulative timer milestone. The current build includes:
+This repository is in the retro visuals milestone. The current build includes:
 
 - a grid-based playfield model
 - a fixed safe boundary start position
@@ -34,14 +34,14 @@ This repository is in the HUD and cumulative timer milestone. The current build 
 - a centralized 5-level configuration with per-level background art and enemy tuning
 - config-driven ferret and chicken counts with mild speed scaling across levels
 - a shared-life run state with level-to-level carryover, bonus lives up to 5, and automatic level transitions
-- a gameplay HUD that shows lives, revealed percentage, level, and total run time
+- a gameplay HUD that shows lives, revealed percentage, level, and total run time in a retro-arcade panel treatment
 - cumulative run timing that starts on a fresh run, continues across levels, and resets on a new menu start
-- temporary Game Over and final victory return flows through the BootScene menu
+- procedural retro visuals for the otter, ferrets, chickens, territory states, and presentation overlays
+- styled Game Over and final victory return flows through the BootScene menu
 
 The current build still does not implement:
 
 - scoring
-- final polished visual treatment
 - production art and audio treatment
 
 ## Early Gameplay Goals

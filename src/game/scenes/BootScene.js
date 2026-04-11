@@ -1,5 +1,11 @@
 import Phaser from 'phaser';
 import { createFreshRunState, getTotalLevelCount, LEVELS } from '../levels.js';
+import {
+  RETRO_COLORS,
+  RETRO_TEXTURE_KEYS,
+  drawPanelFrame,
+  ensureRetroTextures,
+} from '../retroStyle.js';
 import { formatRunTime } from '../runTimer.js';
 
 export class BootScene extends Phaser.Scene {
@@ -20,105 +26,95 @@ export class BootScene extends Phaser.Scene {
 
   create(data = {}) {
     const { width, height } = this.scale;
-    const frameInset = 36;
     const menuContent = buildMenuContent(data, getTotalLevelCount());
-    const subtitle = menuContent.subtitle;
-    const centerCopy = menuContent.centerCopy;
-    const footerCopy = menuContent.footerCopy;
-    updateMenuDebugSnapshot(data);
-
-    this.cameras.main.setBackgroundColor('#102625');
-
+    const accent = menuContent.accent;
     const graphics = this.add.graphics();
 
-    graphics.fillGradientStyle(0x1d4742, 0x1d4742, 0x0e2223, 0x0e2223, 1);
-    graphics.fillRect(0, 0, width, height);
+    ensureRetroTextures(this);
+    updateMenuDebugSnapshot(data);
+    this.cameras.main.setBackgroundColor(RETRO_COLORS.background);
 
-    graphics.lineStyle(3, 0xcbe8d8, 0.55);
-    graphics.strokeRoundedRect(
-      frameInset,
-      frameInset,
-      width - frameInset * 2,
-      height - frameInset * 2,
-      24,
-    );
-
-    graphics.lineStyle(1, 0x8fc5ae, 0.25);
-    graphics.strokeRoundedRect(72, 96, width - 144, height - 196, 16);
-
-    graphics.fillStyle(0x264f49, 0.78);
-    graphics.fillRoundedRect(96, 122, width - 192, 308, 18);
-
-    graphics.fillStyle(0x163634, 0.92);
-    graphics.fillRoundedRect(96, 462, width - 192, 172, 18);
+    drawMenuBackground(this, graphics, accent, width, height);
+    drawPanelFrame(graphics, 74, 70, width - 148, height - 140, accent);
+    drawPanelFrame(graphics, 118, 166, width - 236, 214, accent);
+    drawPanelFrame(graphics, 118, 410, width - 236, 200, RETRO_COLORS.boundaryGlow);
 
     this.add
-      .text(width / 2, 156, 'OTTER XONIX', {
-        fontFamily: 'Georgia, Times New Roman, serif',
-        fontSize: '54px',
-        color: '#f5efe2',
-        letterSpacing: 8,
+      .text(width / 2, 112, menuContent.banner, {
+        fontFamily: '"Lucida Console", "Courier New", monospace',
+        fontSize: '14px',
+        color: RETRO_COLORS.textSecondary,
+        letterSpacing: 4,
       })
       .setOrigin(0.5);
 
     this.add
-      .text(width / 2, 220, subtitle, {
-        fontFamily: 'Trebuchet MS, Arial, sans-serif',
+      .text(width / 2, 210, 'OTTER XONIX', {
+        fontFamily: '"Palatino Linotype", "Book Antiqua", serif',
+        fontSize: '62px',
+        color: RETRO_COLORS.textPrimary,
+        stroke: '#091116',
+        strokeThickness: 5,
+      })
+      .setOrigin(0.5);
+
+    this.add
+      .text(width / 2, 268, menuContent.subtitle, {
+        fontFamily: '"Lucida Console", "Courier New", monospace',
         fontSize: '20px',
-        color: '#9ad1b4',
+        color: Phaser.Display.Color.IntegerToColor(accent).rgba,
+        align: 'center',
         letterSpacing: 2,
       })
       .setOrigin(0.5);
 
     this.add
-      .text(
-        width / 2,
-        286,
-        centerCopy,
-        {
-          fontFamily: 'Trebuchet MS, Arial, sans-serif',
-          fontSize: '24px',
-          color: '#ebf4eb',
-          align: 'center',
-          lineSpacing: 10,
-        },
-      )
-      .setOrigin(0.5);
-
-    this.add
-      .text(132, 494, 'Design anchors', {
-        fontFamily: 'Georgia, Times New Roman, serif',
-        fontSize: '28px',
-        color: '#f5efe2',
-      })
-      .setOrigin(0, 0.5);
-
-    this.add.text(
-      132,
-      540,
-      [
-        'Otter reveals sections of level images across five levels.',
-        'Ferrets move only through hidden territory.',
-        'Chickens move through revealed territory and the safe boundary.',
-        'A hit on the otter or an unfinished trail costs one life.',
-      ],
-      {
-        fontFamily: 'Trebuchet MS, Arial, sans-serif',
+      .text(width / 2, 344, menuContent.centerCopy, {
+        fontFamily: '"Lucida Console", "Courier New", monospace',
         fontSize: '22px',
-        color: '#dbe9de',
-        lineSpacing: 12,
-      },
-    );
-
-    this.add
-      .text(width / 2, height - 58, footerCopy, {
-        fontFamily: 'Trebuchet MS, Arial, sans-serif',
-        fontSize: '18px',
-        color: '#8fc5ae',
-        letterSpacing: 1,
+        color: RETRO_COLORS.textPrimary,
+        align: 'center',
+        lineSpacing: 10,
       })
       .setOrigin(0.5);
 
+    this.add
+      .text(146, 442, menuContent.infoTitle, {
+        fontFamily: '"Lucida Console", "Courier New", monospace',
+        fontSize: '15px',
+        color: RETRO_COLORS.textSecondary,
+        letterSpacing: 3,
+      });
+
+    this.add.text(146, 482, menuContent.infoLines.join('\n'), {
+      fontFamily: '"Lucida Console", "Courier New", monospace',
+      fontSize: '20px',
+      color: RETRO_COLORS.textPrimary,
+      lineSpacing: 12,
+    });
+
+    const prompt = this.add
+      .text(width / 2, 664, menuContent.footerCopy, {
+        fontFamily: '"Lucida Console", "Courier New", monospace',
+        fontSize: '24px',
+        color: '#fff3c8',
+        stroke: '#492700',
+        strokeThickness: 4,
+        letterSpacing: 2,
+      })
+      .setOrigin(0.5);
+
+    this.tweens.add({
+      targets: prompt,
+      alpha: 0.46,
+      scaleX: 1.02,
+      scaleY: 1.02,
+      duration: 640,
+      yoyo: true,
+      repeat: -1,
+    });
+
+    addMenuIcons(this, accent);
     this.registerStartInput();
   }
 
@@ -138,6 +134,41 @@ export class BootScene extends Phaser.Scene {
   }
 }
 
+function drawMenuBackground(scene, graphics, accent, width, height) {
+  graphics.fillGradientStyle(
+    RETRO_COLORS.background,
+    RETRO_COLORS.background,
+    RETRO_COLORS.panelFill,
+    RETRO_COLORS.panelFill,
+    1,
+  );
+  graphics.fillRect(0, 0, width, height);
+
+  for (let index = 0; index < 18; index += 1) {
+    const x = 72 + index * 52;
+    const y = 66 + (index % 3) * 18;
+    scene.add.image(x, y, RETRO_TEXTURE_KEYS.star).setAlpha(0.22).setScale(index % 2 === 0 ? 1 : 0.7);
+  }
+
+  graphics.fillStyle(accent, 0.09);
+  graphics.fillEllipse(196, 162, 260, 148);
+  graphics.fillEllipse(width - 188, 194, 300, 180);
+
+  graphics.lineStyle(2, accent, 0.18);
+  graphics.strokeRoundedRect(52, 52, width - 104, height - 104, 30);
+  graphics.lineStyle(1, 0xffffff, 0.08);
+  graphics.strokeRoundedRect(62, 62, width - 124, height - 124, 26);
+}
+
+function addMenuIcons(scene, accent) {
+  scene.add
+    .image(190, 214, RETRO_TEXTURE_KEYS.otter)
+    .setDisplaySize(44, 44)
+    .setTint(accent === RETRO_COLORS.danger ? 0xffffff : 0xfff5dc);
+  scene.add.image(836, 214, RETRO_TEXTURE_KEYS.ferret).setDisplaySize(44, 44);
+  scene.add.image(882, 226, RETRO_TEXTURE_KEYS.chicken).setDisplaySize(40, 40);
+}
+
 function formatPercent(percent) {
   return `${percent.toFixed(1)}%`;
 }
@@ -145,38 +176,62 @@ function formatPercent(percent) {
 function buildMenuContent(data, totalLevels) {
   if (data.mode === 'victory') {
     return {
-      subtitle: 'Victory: the full river run is complete.',
+      accent: RETRO_COLORS.victory,
+      banner: 'RIVER RUN COMPLETE',
+      subtitle: 'FULL CLEAR ACHIEVED',
       centerCopy: [
-        `You cleared all ${totalLevels} levels.`,
-        `Lives remaining: ${data.livesRemaining ?? 1}.`,
-        `Final reveal: ${formatPercent(data.revealPercent ?? 0)}.`,
-        `Total time: ${formatRunTime(data.totalTimeMs ?? 0)}.`,
+        `CLEARED ALL ${totalLevels} LEVELS`,
+        `LIVES REMAINING  ${data.livesRemaining ?? 1}`,
+        `FINAL REVEAL  ${formatPercent(data.revealPercent ?? 0)}`,
+        `TOTAL TIME  ${formatRunTime(data.totalTimeMs ?? 0)}`,
       ].join('\n'),
-      footerCopy: 'Press Enter or Space to start a new run',
+      footerCopy: 'PRESS ENTER OR SPACE TO START A NEW RUN',
+      infoTitle: 'RUN SUMMARY',
+      infoLines: [
+        'The otter brought every mural into the light.',
+        'Ferrets stayed trapped in the hidden riverbeds.',
+        'Chickens kept to the safe edge and open ground.',
+      ],
     };
   }
 
   if (data.mode === 'gameOver') {
     return {
-      subtitle: 'Game over: the ferrets and chickens won this run.',
+      accent: RETRO_COLORS.danger,
+      banner: 'RUN INTERRUPTED',
+      subtitle: 'GAME OVER',
       centerCopy: [
-        `Reached level ${data.levelNumber ?? 1} of ${totalLevels}.`,
-        `Revealed before defeat: ${formatPercent(data.revealPercent ?? 0)}.`,
-        `Last life lost to ${data.lastDeathReason ?? 'enemy contact'}.`,
-        `Total time: ${formatRunTime(data.totalTimeMs ?? 0)}.`,
+        `REACHED LEVEL ${data.levelNumber ?? 1} OF ${totalLevels}`,
+        `REVEAL BEFORE DEFEAT  ${formatPercent(data.revealPercent ?? 0)}`,
+        `LAST HIT  ${(data.lastDeathReason ?? 'enemy contact').toUpperCase()}`,
+        `TOTAL TIME  ${formatRunTime(data.totalTimeMs ?? 0)}`,
       ].join('\n'),
-      footerCopy: 'Press Enter or Space to start a new run',
+      footerCopy: 'PRESS ENTER OR SPACE TO TRY AGAIN',
+      infoTitle: 'FIELD NOTES',
+      infoLines: [
+        'Ferrets threaten hidden paths and unfinished trails.',
+        'Chickens patrol only revealed space and the safe edge.',
+        'One clean route back to safety completes a capture.',
+      ],
     };
   }
 
   return {
-    subtitle: 'Milestone 6 prototype menu',
+    accent: RETRO_COLORS.warning,
+    banner: 'RETRO ARCADE EDITION',
+    subtitle: 'REVEAL THE RIVER ART',
     centerCopy: [
-      'Five sequential levels are now playable.',
-      'A gameplay HUD tracks lives, reveal progress, level, and total run time.',
-      'Press start to load level 1 and reveal 75% of each background.',
+      `PLAY ${totalLevels} SEQUENTIAL LEVELS`,
+      'CARVE THROUGH HIDDEN SPACE AND RETURN TO SAFETY',
+      'REVEAL 75.0% OF EACH IMAGE TO ADVANCE',
     ].join('\n'),
-    footerCopy: 'Press Enter or Space to start the 5-level run',
+    footerCopy: 'PRESS ENTER OR SPACE TO START',
+    infoTitle: 'RULES OF THE BOARD',
+    infoLines: [
+      'Otter: player avatar with safe-edge starts and trail captures.',
+      'Ferrets: hidden territory only, dangerous to open trails.',
+      'Chickens: revealed territory and boundary only.',
+    ],
   };
 }
 
