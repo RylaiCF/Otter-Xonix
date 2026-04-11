@@ -19,7 +19,8 @@ Codex Desktop uses a managed `vite preview` flow for smoke checks so sessions av
 - `src/game/levels.js` centralizes ordered level data, run defaults, and progression helpers
 - `src/game/enemies.js` owns deterministic enemy spawning, routing, and collision checks
 - `src/game/playfield.js` defines the grid model and cell-state helpers
-- `src/game/player.js` owns player input state and step-based movement rules
+- `src/game/player.js` owns player input state, step-based movement rules, and player motion state for smooth presentation
+- `src/game/motion.js` owns shared helpers for time-based entity motion segments and smooth presentation between logical grid updates
 - `src/game/runTimer.js` owns pure helpers for cumulative run-time calculation and formatting
 - `src/game/territoryCapture.js` owns pure flood-fill territory resolution and reveal progress calculation
 - `src/game/boardRenderer.js` draws the production board presentation, territory states, entities, and level-complete overlay
@@ -53,7 +54,9 @@ The current build keeps the grid-first architecture and layers presentation, aud
 
 - The playfield uses explicit cell states for hidden, revealed, boundary, and active trail space, with a 2-cell-thick safe boundary around the playable interior while a level background sits underneath the grid overlay.
 - Board visuals use direct graphics overlays for territory states and procedural textures for characters and HUD so the retro look stays lightweight and front-end only.
-- The scene advances the otter and enemies in fixed time steps, while enemy speed tuning is handled through deterministic per-enemy accumulators.
+- `GameScene` advances simulation through a small fixed-step accumulator and caps catch-up work per frame so short frame drops do not turn into large visible bursts.
+- Enemy speed tuning is handled through per-enemy time accumulators and move intervals, preserving grid rules while keeping the visual cadence more even.
+- Visual movement uses time-based motion segments from the last logical position to the current target cell so otters, ferrets, and chickens glide without changing collision or capture rules.
 - Player movement reports closed trails without owning flood-fill resolution.
 - Enemy routing stays in its own module, builds a roster from centralized level config, and uses diagonal-only pathing with no corner cutting for both ferrets and chickens.
 - Territory capture remains a pure hidden-component analysis and still accepts ferret anchor cells so hidden ownership follows enemy positions after captures.

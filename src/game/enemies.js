@@ -1,4 +1,6 @@
 import { CELL_STATES, getCellState, isInsideGrid } from './playfield.js';
+import { STEP_INTERVAL } from './player.js';
+import { createMotionState, snapMotionToGrid, startGridMotion } from './motion.js';
 
 export const ENEMY_KINDS = {
   FERRET: 'ferret',
@@ -56,38 +58,47 @@ export function createEnemyRoster(levelConfig) {
   return [...ferrets, ...chickens];
 }
 
-export function resetEnemies(enemies) {
+export function resetEnemies(enemies, motionTimeMs = 0) {
   enemies.forEach((enemy) => {
     enemy.x = enemy.spawn.x;
     enemy.y = enemy.spawn.y;
     enemy.currentDirection = enemy.spawn.direction;
     enemy.directionPriority = rotateDirectionPriority(enemy.spawn.direction);
-    enemy.stepProgress = 0;
+    enemy.moveAccumulatorMs = 0;
+    snapMotionToGrid(enemy, motionTimeMs);
   });
 
   return enemies;
 }
 
-export function stepEnemies(enemies, playfield) {
+export function stepEnemies(enemies, playfield, stepDeltaMs, motionTimeMs) {
   let moved = false;
 
   enemies.forEach((enemy) => {
-    enemy.stepProgress += enemy.speed;
+    enemy.moveAccumulatorMs += stepDeltaMs;
 
-    while (enemy.stepProgress >= 1) {
+    while (enemy.moveAccumulatorMs >= enemy.moveIntervalMs) {
       const nextDirection = resolveEnemyDirection(enemy, playfield);
-      enemy.stepProgress -= 1;
 
       if (!nextDirection) {
         enemy.currentDirection = null;
-        enemy.stepProgress = 0;
-        return;
+        enemy.moveAccumulatorMs = 0;
+        break;
       }
 
+      enemy.moveAccumulatorMs -= enemy.moveIntervalMs;
+
       const direction = DIRECTIONS[nextDirection];
+      const eventTimeMs = motionTimeMs - enemy.moveAccumulatorMs;
+
       enemy.currentDirection = nextDirection;
-      enemy.x += direction.dx;
-      enemy.y += direction.dy;
+      startGridMotion(
+        enemy,
+        enemy.x + direction.dx,
+        enemy.y + direction.dy,
+        eventTimeMs,
+        enemy.moveIntervalMs,
+      );
       moved = true;
     }
   });
@@ -202,13 +213,21 @@ function buildEnemyGroup(kind, count, speed, spawnPresets) {
       kind,
       x: spawn.x,
       y: spawn.y,
+      ...createMotionState(spawn.x, spawn.y),
       currentDirection: spawn.direction,
       directionPriority: rotateDirectionPriority(spawn.direction),
       spawn: { ...spawn },
       speed,
-      stepProgress: 0,
+      moveIntervalMs: resolveEnemyMoveInterval(speed),
+      moveAccumulatorMs: 0,
     });
   }
 
   return enemies;
+}
+
+function resolveEnemyMoveInterval(speed) {
+  const normalizedSpeed = Number.isFinite(speed) && speed > 0 ? speed : 1;
+
+  return STEP_INTERVAL / normalizedSpeed;
 }

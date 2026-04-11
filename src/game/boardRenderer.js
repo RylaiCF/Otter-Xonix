@@ -19,6 +19,7 @@ export function createBoardRenderer(scene) {
   const boardWidth = GRID_WIDTH * CELL_SIZE;
   const boardHeight = GRID_HEIGHT * CELL_SIZE;
   const boardGraphics = scene.add.graphics().setDepth(-1);
+  const trailHeadGraphics = scene.add.graphics().setDepth(1);
 
   const playerSprite = scene.add
     .image(0, 0, RETRO_TEXTURE_KEYS.otter)
@@ -47,6 +48,7 @@ export function createBoardRenderer(scene) {
     levelCompleteText,
     playerSprite,
     scene,
+    trailHeadGraphics,
   };
 }
 
@@ -66,8 +68,6 @@ export function renderBoardScene(renderer, playfield, player, sceneState = {}) {
   });
 
   drawBoardBorder(boardGraphics, boardWidth, boardHeight);
-  updateEnemySprites(renderer, enemies);
-  updatePlayerSprite(renderer, player);
 
   if (sceneState.levelComplete) {
     drawLevelCompletePanel(levelCompletePanel, transitionSummary);
@@ -80,6 +80,12 @@ export function renderBoardScene(renderer, playfield, player, sceneState = {}) {
   levelCompletePanel.clear();
   levelCompletePanel.setVisible(false);
   levelCompleteText.setVisible(false);
+}
+
+export function renderDynamicEntities(renderer, player, enemies) {
+  renderTrailHeadOverlay(renderer, player);
+  updateEnemySprites(renderer, enemies);
+  updatePlayerSprite(renderer, player);
 }
 
 function drawStateRuns(graphics, playfield, targetState, drawRun) {
@@ -126,6 +132,36 @@ function drawTrailRun(graphics, x, y, width, height, trailBrightPhase) {
   graphics.fillRect(x, y, width, height);
 }
 
+function renderTrailHeadOverlay(renderer, player) {
+  const trailHeadGraphics = renderer.trailHeadGraphics;
+
+  trailHeadGraphics.clear();
+
+  if (!shouldRenderTrailHead(player)) {
+    return;
+  }
+
+  const targetCellLeft = player.trailHead.toX * CELL_SIZE;
+  const targetCellTop = player.trailHead.toY * CELL_SIZE;
+  const playerWorldX = getWorldPosition(player.renderX ?? player.x);
+  const playerWorldY = getWorldPosition(player.renderY ?? player.y);
+  const fromWorldX = getWorldPosition(player.trailHead.fromX);
+  const fromWorldY = getWorldPosition(player.trailHead.fromY);
+  const trailBrightPhase = Math.floor(renderer.scene.time.now / 180) % 2 === 0;
+
+  trailHeadGraphics.fillStyle(RETRO_COLORS.hiddenBase, 1);
+  trailHeadGraphics.fillRect(targetCellLeft, targetCellTop, CELL_SIZE, CELL_SIZE);
+
+  drawPartialTrailSegment(
+    trailHeadGraphics,
+    fromWorldX,
+    fromWorldY,
+    playerWorldX,
+    playerWorldY,
+    trailBrightPhase,
+  );
+}
+
 function drawBoundaryBands(graphics, boardWidth, boardHeight) {
   const bandThickness = BOUNDARY_THICKNESS * CELL_SIZE;
   const innerWidth = boardWidth - bandThickness * 2;
@@ -154,7 +190,7 @@ function updateEnemySprites(renderer, enemies) {
     }
 
     sprite.setVisible(true);
-    sprite.setPosition(enemy.x * CELL_SIZE + CELL_SIZE / 2, enemy.y * CELL_SIZE + CELL_SIZE / 2);
+    sprite.setPosition(getWorldPosition(enemy.renderX ?? enemy.x), getWorldPosition(enemy.renderY ?? enemy.y));
   });
 
   renderer.enemySprites.forEach((sprite, id) => {
@@ -168,8 +204,8 @@ function updateEnemySprites(renderer, enemies) {
 
 function updatePlayerSprite(renderer, player) {
   renderer.playerSprite.setPosition(
-    player.x * CELL_SIZE + CELL_SIZE / 2,
-    player.y * CELL_SIZE + CELL_SIZE / 2,
+    getWorldPosition(player.renderX ?? player.x),
+    getWorldPosition(player.renderY ?? player.y),
   );
 }
 
@@ -213,4 +249,27 @@ function buildLevelCompleteCopy(levelNumber, revealStats, transitionSummary) {
 
 function formatPercent(percent) {
   return `${percent.toFixed(1)}%`;
+}
+
+function getWorldPosition(gridCoordinate) {
+  return gridCoordinate * CELL_SIZE + CELL_SIZE / 2;
+}
+
+function drawPartialTrailSegment(graphics, fromWorldX, fromWorldY, toWorldX, toWorldY, trailBrightPhase) {
+  if (fromWorldX === toWorldX && fromWorldY === toWorldY) {
+    return;
+  }
+
+  if (fromWorldY === toWorldY) {
+    const left = Math.min(fromWorldX, toWorldX);
+    drawTrailRun(graphics, left, fromWorldY - CELL_SIZE / 2, Math.abs(toWorldX - fromWorldX), CELL_SIZE, trailBrightPhase);
+    return;
+  }
+
+  const top = Math.min(fromWorldY, toWorldY);
+  drawTrailRun(graphics, fromWorldX - CELL_SIZE / 2, top, CELL_SIZE, Math.abs(toWorldY - fromWorldY), trailBrightPhase);
+}
+
+function shouldRenderTrailHead(player) {
+  return Boolean(player?.trailHead?.isVisible) && Boolean(player?.isInMotion);
 }

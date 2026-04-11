@@ -5,8 +5,13 @@ import {
   resumeAudio,
   toggleSoundEnabled,
 } from '../audioManager.js';
-import { createBoardRenderer, renderBoardScene } from '../boardRenderer.js';
+import {
+  createBoardRenderer,
+  renderBoardScene,
+  renderDynamicEntities,
+} from '../boardRenderer.js';
 import { createHudRenderer, renderHud } from '../hudRenderer.js';
+import { updateMotion } from '../motion.js';
 import {
   createEnemyRoster,
   findEnemyCollisions,
@@ -30,6 +35,7 @@ import {
   createPlayerState,
   PLAYER_START,
   resetPlayerTrail,
+  snapPlayerMotion,
   stepPlayer,
 } from '../player.js';
 import {
@@ -46,11 +52,17 @@ import { getCurrentRunTimeMs } from '../runTimer.js';
 import { resolveTerritoryCapture } from '../territoryCapture.js';
 
 const GAME_OVER_FLOW_DELAY_MS = 420;
+const SIMULATION_STEP_MS = 16;
+const MAX_SIMULATION_STEPS_PER_FRAME = 6;
+const MAX_ACCUMULATED_TIME_MS = SIMULATION_STEP_MS * MAX_SIMULATION_STEPS_PER_FRAME;
 
 export class GameScene extends Phaser.Scene {
   constructor() {
     super('GameScene');
-    this.nextStepAt = 0;
+    this.lastFrameTimeMs = 0;
+    this.simulationAccumulatorMs = 0;
+    this.simulationTimeMs = 0;
+    this.playerStepAccumulatorMs = 0;
     this.lives = 3;
     this.gameOver = false;
     this.levelComplete = false;
@@ -88,7 +100,6 @@ export class GameScene extends Phaser.Scene {
     this.hud = createHudRenderer(this);
     this.revealStats = getRevealStats(this.playfield);
     this.captureTargetPercent = this.activeLevel.revealTargetPercent;
-    this.nextStepAt = this.time.now + STEP_INTERVAL;
     this.lives = this.runState.lives;
     this.gameOver = false;
     this.levelComplete = false;
@@ -97,9 +108,12 @@ export class GameScene extends Phaser.Scene {
     this.transitionSummary = null;
     this.frozenRunTimeMs = null;
     this.clearPendingTransition();
+    this.resetSimulationClock(this.time.now);
 
     this.registerKeyboardInput();
+    this.snapAllEntityMotion(this.simulationTimeMs);
     this.refreshBoardView();
+    this.refreshDynamicEntityView();
     this.refreshHudView();
 
     if (isFreshRunState(this.runState)) {
@@ -111,59 +125,39 @@ export class GameScene extends Phaser.Scene {
     this.syncRunTimer();
     this.refreshHudView();
 
-    if (this.levelComplete || this.gameOver) {
-      return;
+    if (!this.levelComplete && !this.gameOver) {
+      this.simulationAccumulatorMs = Math.min(
+        this.simulationAccumulatorMs + getFrameDeltaMs(time, this.lastFrameTimeMs),
+        MAX_ACCUMULATED_TIME_MS,
+      );
+      this.lastFrameTimeMs = time;
+
+      let shouldPauseSimulation = false;
+      let executedSteps = 0;
+
+      while (
+        this.simulationAccumulatorMs >= SIMULATION_STEP_MS &&
+        !this.levelComplete &&
+        !this.gameOver &&
+        !shouldPauseSimulation &&
+        executedSteps < MAX_SIMULATION_STEPS_PER_FRAME
+      ) {
+        this.simulationAccumulatorMs -= SIMULATION_STEP_MS;
+        this.simulationTimeMs += SIMULATION_STEP_MS;
+        shouldPauseSimulation = this.advanceSimulationStep(
+          SIMULATION_STEP_MS,
+          this.simulationTimeMs,
+        );
+        executedSteps += 1;
+      }
+    } else {
+      this.lastFrameTimeMs = time;
+      this.simulationAccumulatorMs = 0;
+      this.simulationTimeMs = time;
     }
 
-    if (time < this.nextStepAt) {
-      return;
-    }
-
-    const playerStepResult = stepPlayer(this.player, this.playfield, this.inputState);
-    const preEnemyStepCollision = findEnemyCollisions(
-      this.enemies,
-      this.playfield,
-      this.player,
-    );
-
-    if (preEnemyStepCollision.trailHit || preEnemyStepCollision.playerHit) {
-      this.handleLifeLoss(preEnemyStepCollision);
-      this.nextStepAt = time + STEP_INTERVAL;
-      return;
-    }
-
-    if (playerStepResult.trailClosed) {
-      this.resolveClosedTrail(playerStepResult.closedTrailCells);
-    }
-
-    if (this.levelComplete) {
-      this.refreshBoardView();
-      this.nextStepAt = time + STEP_INTERVAL;
-      return;
-    }
-
-    const enemyStepResult = stepEnemies(this.enemies, this.playfield);
-    const collisionResult = findEnemyCollisions(
-      this.enemies,
-      this.playfield,
-      this.player,
-    );
-
-    if (collisionResult.trailHit || collisionResult.playerHit) {
-      this.handleLifeLoss(collisionResult);
-      this.nextStepAt = time + STEP_INTERVAL;
-      return;
-    }
-
-    if (
-      playerStepResult.moved ||
-      playerStepResult.trailClosed ||
-      enemyStepResult.moved
-    ) {
-      this.refreshBoardView();
-    }
-
-    this.nextStepAt = time + STEP_INTERVAL;
+    this.updateEntityRenderState(this.simulationTimeMs + this.simulationAccumulatorMs);
+    this.refreshDynamicEntityView();
   }
 
   registerKeyboardInput() {
@@ -226,6 +220,8 @@ export class GameScene extends Phaser.Scene {
         cellState: getCellState(this.playfield, enemy.x, enemy.y),
         id: enemy.id,
         kind: enemy.kind,
+        renderX: enemy.renderX,
+        renderY: enemy.renderY,
         speed: enemy.speed,
         x: enemy.x,
         y: enemy.y,
@@ -252,6 +248,8 @@ export class GameScene extends Phaser.Scene {
       player: {
         x: this.player.x,
         y: this.player.y,
+        renderX: this.player.renderX,
+        renderY: this.player.renderY,
         currentDirection: this.player.currentDirection,
         isTrailActive: this.player.isTrailActive,
         trailLength: this.player.trailCells.length,
@@ -286,8 +284,11 @@ export class GameScene extends Phaser.Scene {
     }
 
     if (captureResult.levelComplete) {
+      const freezeTimeMs = this.time.now;
+
       this.levelComplete = true;
-      this.stopPlayerMotion();
+      this.stopPlayerMotion(freezeTimeMs);
+      this.snapAllEntityMotion(freezeTimeMs);
       playSoundCue(this.game, 'levelComplete');
       this.scheduleLevelTransition();
     }
@@ -296,12 +297,16 @@ export class GameScene extends Phaser.Scene {
   }
 
   handleLifeLoss(collisionResult) {
+    const resetTimeMs = this.time.now;
+
     this.lives -= 1;
     clearPlayerTrail(this.playfield, this.player);
-    resetEnemies(this.enemies);
+    resetEnemies(this.enemies, resetTimeMs);
     this.player.x = PLAYER_START.x;
     this.player.y = PLAYER_START.y;
-    this.stopPlayerMotion();
+    this.resetSimulationClock(resetTimeMs);
+    this.stopPlayerMotion(resetTimeMs);
+    this.snapAllEntityMotion(resetTimeMs);
     this.lastDeathSummary = {
       playerHitEnemies: collisionResult.playerHitEnemies,
       reason: resolveDeathReason(collisionResult),
@@ -314,8 +319,10 @@ export class GameScene extends Phaser.Scene {
       const totalTimeMs = this.finalizeRunTimer();
 
       this.gameOver = true;
-      this.stopPlayerMotion();
+      this.stopPlayerMotion(resetTimeMs);
+      this.snapAllEntityMotion(resetTimeMs);
       this.refreshBoardView();
+      this.refreshDynamicEntityView();
       this.refreshHudView();
       this.clearPendingTransition();
       this.transitionEvent = this.time.delayedCall(GAME_OVER_FLOW_DELAY_MS, () => {
@@ -331,13 +338,15 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.refreshBoardView();
+    this.refreshDynamicEntityView();
     this.refreshHudView();
   }
 
-  stopPlayerMotion() {
+  stopPlayerMotion(timeMs = this.simulationTimeMs) {
     this.player.currentDirection = null;
     this.player.queuedDirection = null;
     this.inputState.requestedDirection = null;
+    snapPlayerMotion(this.player, timeMs);
   }
 
   refreshBoardView() {
@@ -356,6 +365,10 @@ export class GameScene extends Phaser.Scene {
       transitionSummary: this.transitionSummary,
     });
     this.updateDebugSnapshot();
+  }
+
+  refreshDynamicEntityView() {
+    renderDynamicEntities(this.renderer, this.player, this.enemies);
   }
 
   refreshHudView() {
@@ -483,6 +496,103 @@ export class GameScene extends Phaser.Scene {
 
     return totalTimeMs;
   }
+
+  advanceSimulationStep(stepDeltaMs, simulationTimeMs) {
+    let playerStepResult = {
+      moved: false,
+      trailClosed: false,
+      closedTrailCells: [],
+    };
+
+    this.playerStepAccumulatorMs += stepDeltaMs;
+
+    if (this.playerStepAccumulatorMs >= STEP_INTERVAL) {
+      this.playerStepAccumulatorMs -= STEP_INTERVAL;
+      playerStepResult = stepPlayer(
+        this.player,
+        this.playfield,
+        this.inputState,
+        simulationTimeMs - this.playerStepAccumulatorMs,
+        STEP_INTERVAL,
+      );
+    }
+
+    const preEnemyStepCollision = findEnemyCollisions(
+      this.enemies,
+      this.playfield,
+      this.player,
+    );
+
+    if (preEnemyStepCollision.trailHit || preEnemyStepCollision.playerHit) {
+      this.handleLifeLoss(preEnemyStepCollision);
+      return true;
+    }
+
+    if (playerStepResult.trailClosed) {
+      this.resolveClosedTrail(playerStepResult.closedTrailCells);
+    }
+
+    if (this.levelComplete) {
+      this.refreshBoardView();
+      return true;
+    }
+
+    const enemyStepResult = stepEnemies(
+      this.enemies,
+      this.playfield,
+      stepDeltaMs,
+      simulationTimeMs,
+    );
+    const collisionResult = findEnemyCollisions(
+      this.enemies,
+      this.playfield,
+      this.player,
+    );
+
+    if (collisionResult.trailHit || collisionResult.playerHit) {
+      this.handleLifeLoss(collisionResult);
+      return true;
+    }
+
+    if (
+      playerStepResult.moved ||
+      playerStepResult.trailClosed ||
+      enemyStepResult.moved
+    ) {
+      this.refreshBoardView();
+    }
+
+    return false;
+  }
+
+  updateEntityRenderState(timeMs) {
+    updateMotion(this.player, timeMs);
+    this.enemies.forEach((enemy) => {
+      updateMotion(enemy, timeMs);
+    });
+  }
+
+  snapAllEntityMotion(timeMs = this.simulationTimeMs) {
+    snapPlayerMotion(this.player, timeMs);
+    this.enemies.forEach((enemy) => {
+      enemy.previousX = enemy.x;
+      enemy.previousY = enemy.y;
+      enemy.renderX = enemy.x;
+      enemy.renderY = enemy.y;
+      enemy.motionFromX = enemy.x;
+      enemy.motionFromY = enemy.y;
+      enemy.motionStartTimeMs = timeMs;
+      enemy.motionDurationMs = 0;
+      enemy.isInMotion = false;
+    });
+  }
+
+  resetSimulationClock(referenceTimeMs) {
+    this.lastFrameTimeMs = referenceTimeMs;
+    this.simulationAccumulatorMs = 0;
+    this.simulationTimeMs = referenceTimeMs;
+    this.playerStepAccumulatorMs = 0;
+  }
 }
 
 function resolveDeathReason(collisionResult) {
@@ -553,4 +663,12 @@ function isMovementKey(code) {
     code === 'KeyS' ||
     code === 'KeyD'
   );
+}
+
+function getFrameDeltaMs(currentTimeMs, previousTimeMs) {
+  if (!Number.isFinite(previousTimeMs)) {
+    return 0;
+  }
+
+  return Math.max(0, currentTimeMs - previousTimeMs);
 }

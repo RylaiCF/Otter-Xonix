@@ -30,6 +30,8 @@ This repository is in the final stabilization milestone. The current build inclu
 - a fixed 2-cell safe boundary start position
 - keyboard movement with Arrow keys and WASD
 - one key press keeps movement active until redirected or blocked
+- visually smoothed otter, ferret, and chicken movement layered over the same fixed-step grid logic
+- a capped fixed-step simulation loop that reduces visible burst catch-up after short frame drops
 - active trail creation while moving from safe territory into hidden territory
 - territory capture resolution using a grid-based flood fill
 - reveal percentage tracking with a 75% completion threshold on every level
