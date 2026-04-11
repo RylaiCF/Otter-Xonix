@@ -10,6 +10,8 @@ Otter Xonix is a 2D territory-reveal game inspired by Xonix and Qix. The player 
 - Level progress is communicated by revealing artwork
 - Ferrets move only in hidden territory
 - Chickens move only in revealed territory and along the safe boundary
+- The safe boundary is 2 cells thick around the playfield
+- Ferrets and chickens move only on diagonal steps
 - The game is desktop-only and keyboard-controlled
 - The game runs at a fixed resolution of `1024x768`
 - All UI text is English
@@ -25,7 +27,7 @@ Otter Xonix is a 2D territory-reveal game inspired by Xonix and Qix. The player 
 This repository is in the final stabilization milestone. The current build includes:
 
 - a grid-based playfield model
-- a fixed safe boundary start position
+- a fixed 2-cell safe boundary start position
 - keyboard movement with Arrow keys and WASD
 - one key press keeps movement active until redirected or blocked
 - active trail creation while moving from safe territory into hidden territory
@@ -33,6 +35,8 @@ This repository is in the final stabilization milestone. The current build inclu
 - reveal percentage tracking with a 75% completion threshold on every level
 - a centralized 5-level configuration with per-level background art and enemy tuning
 - config-driven ferret and chicken counts with mild speed scaling across levels
+- strictly diagonal ferret routing through hidden and active-trail cells
+- strictly diagonal chicken routing through revealed cells and the safe boundary
 - a shared-life run state with level-to-level carryover, bonus lives up to 5, and automatic level transitions
 - a gameplay HUD that shows lives, revealed percentage, level, and total run time in a retro-arcade panel treatment
 - cumulative run timing that starts on a fresh run, continues across levels, and resets on a new menu start

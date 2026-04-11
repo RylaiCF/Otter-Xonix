@@ -6,19 +6,19 @@ export const ENEMY_KINDS = {
 };
 
 const DIRECTIONS = {
-  up: { name: 'up', dx: 0, dy: -1 },
-  right: { name: 'right', dx: 1, dy: 0 },
-  down: { name: 'down', dx: 0, dy: 1 },
-  left: { name: 'left', dx: -1, dy: 0 },
+  upRight: { name: 'upRight', dx: 1, dy: -1 },
+  downRight: { name: 'downRight', dx: 1, dy: 1 },
+  downLeft: { name: 'downLeft', dx: -1, dy: 1 },
+  upLeft: { name: 'upLeft', dx: -1, dy: -1 },
 };
 
-const DIRECTION_PRIORITY = ['up', 'right', 'down', 'left'];
+const DIRECTION_PRIORITY = ['upRight', 'downRight', 'downLeft', 'upLeft'];
 
 const REVERSE_DIRECTIONS = {
-  up: 'down',
-  right: 'left',
-  down: 'up',
-  left: 'right',
+  upRight: 'downLeft',
+  downRight: 'upLeft',
+  downLeft: 'upRight',
+  upLeft: 'downRight',
 };
 
 const LEGAL_STATES_BY_KIND = {
@@ -27,16 +27,16 @@ const LEGAL_STATES_BY_KIND = {
 };
 
 const FERRET_SPAWNS = [
-  { x: 32, y: 24, direction: 'right' },
-  { x: 18, y: 16, direction: 'down' },
-  { x: 45, y: 30, direction: 'left' },
+  { x: 32, y: 24, direction: 'upRight' },
+  { x: 18, y: 16, direction: 'downRight' },
+  { x: 45, y: 30, direction: 'upLeft' },
 ];
 
 const CHICKEN_SPAWNS = [
-  // Use boundary routes so each chicken starts on legal revealed territory immediately.
-  { x: 32, y: 0, direction: 'right' },
-  { x: 63, y: 22, direction: 'down' },
-  { x: 0, y: 26, direction: 'up' },
+  // Use the inner boundary lane so chickens immediately path along the widened safe frame.
+  { x: 32, y: 1, direction: 'upRight' },
+  { x: 62, y: 22, direction: 'downRight' },
+  { x: 1, y: 26, direction: 'upLeft' },
 ];
 
 export function createEnemyRoster(levelConfig) {
@@ -156,7 +156,26 @@ function canEnemyMove(enemy, playfield, directionName) {
     return false;
   }
 
-  return LEGAL_STATES_BY_KIND[enemy.kind].has(getCellState(playfield, nextX, nextY));
+  const legalStates = LEGAL_STATES_BY_KIND[enemy.kind];
+
+  if (!legalStates.has(getCellState(playfield, nextX, nextY))) {
+    return false;
+  }
+
+  const horizontalNeighbor = { x: enemy.x + direction.dx, y: enemy.y };
+  const verticalNeighbor = { x: enemy.x, y: enemy.y + direction.dy };
+
+  if (
+    !isInsideGrid(horizontalNeighbor.x, horizontalNeighbor.y) ||
+    !isInsideGrid(verticalNeighbor.x, verticalNeighbor.y)
+  ) {
+    return false;
+  }
+
+  return (
+    legalStates.has(getCellState(playfield, horizontalNeighbor.x, horizontalNeighbor.y)) &&
+    legalStates.has(getCellState(playfield, verticalNeighbor.x, verticalNeighbor.y))
+  );
 }
 
 function rotateDirectionPriority(startDirection) {

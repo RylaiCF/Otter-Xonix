@@ -1,5 +1,7 @@
 import {
+  BOUNDARY_THICKNESS,
   CELL_STATES,
+  GRID_HEIGHT,
   clearTrail,
   getCellState,
   isInsideGrid,
@@ -9,7 +11,7 @@ import {
 } from './playfield.js';
 
 export const STEP_INTERVAL = 90;
-export const PLAYER_START = { x: 32, y: 47 };
+export const PLAYER_START = { x: 32, y: GRID_HEIGHT - BOUNDARY_THICKNESS };
 
 export const DIRECTIONS = {
   up: { name: 'up', dx: 0, dy: -1 },

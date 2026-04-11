@@ -1,6 +1,7 @@
 export const CELL_SIZE = 16;
 export const GRID_WIDTH = 64;
 export const GRID_HEIGHT = 48;
+export const BOUNDARY_THICKNESS = 2;
 
 export const CELL_STATES = {
   HIDDEN: 'hidden',
@@ -18,8 +19,7 @@ export function createPlayfield() {
     const row = [];
 
     for (let x = 0; x < GRID_WIDTH; x += 1) {
-      const isEdge =
-        x === 0 || y === 0 || x === GRID_WIDTH - 1 || y === GRID_HEIGHT - 1;
+      const isEdge = isBoundaryCoordinate(x, y, GRID_WIDTH, GRID_HEIGHT);
 
       row.push(isEdge ? CELL_STATES.BOUNDARY : CELL_STATES.HIDDEN);
     }
@@ -95,8 +95,8 @@ export function getRevealStats(playfield) {
   let totalRevealableCells = 0;
   let revealedCells = 0;
 
-  for (let y = 1; y < playfield.height - 1; y += 1) {
-    for (let x = 1; x < playfield.width - 1; x += 1) {
+  for (let y = BOUNDARY_THICKNESS; y < playfield.height - BOUNDARY_THICKNESS; y += 1) {
+    for (let x = BOUNDARY_THICKNESS; x < playfield.width - BOUNDARY_THICKNESS; x += 1) {
       totalRevealableCells += 1;
 
       if (playfield.cells[y][x] === CELL_STATES.REVEALED) {
@@ -113,4 +113,13 @@ export function getRevealStats(playfield) {
     totalRevealableCells,
     percent,
   };
+}
+
+function isBoundaryCoordinate(x, y, width, height) {
+  return (
+    x < BOUNDARY_THICKNESS ||
+    y < BOUNDARY_THICKNESS ||
+    x >= width - BOUNDARY_THICKNESS ||
+    y >= height - BOUNDARY_THICKNESS
+  );
 }

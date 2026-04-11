@@ -1,4 +1,4 @@
-import { CELL_STATES, getCellState } from './playfield.js';
+import { BOUNDARY_THICKNESS, CELL_STATES, getCellState } from './playfield.js';
 
 export const LEVEL_REVEAL_TARGET_PERCENT = 75;
 
@@ -39,8 +39,16 @@ function findHiddenComponents(playfield) {
   const visited = new Set();
   const components = [];
 
-  for (let y = 1; y < playfield.height - 1; y += 1) {
-    for (let x = 1; x < playfield.width - 1; x += 1) {
+  for (
+    let y = BOUNDARY_THICKNESS;
+    y < playfield.height - BOUNDARY_THICKNESS;
+    y += 1
+  ) {
+    for (
+      let x = BOUNDARY_THICKNESS;
+      x < playfield.width - BOUNDARY_THICKNESS;
+      x += 1
+    ) {
       if (getCellState(playfield, x, y) !== CELL_STATES.HIDDEN) {
         continue;
       }
@@ -137,8 +145,16 @@ function calculatePostCaptureRevealStats(playfield, revealedCells) {
   let totalRevealableCells = 0;
   let revealedCount = 0;
 
-  for (let y = 1; y < playfield.height - 1; y += 1) {
-    for (let x = 1; x < playfield.width - 1; x += 1) {
+  for (
+    let y = BOUNDARY_THICKNESS;
+    y < playfield.height - BOUNDARY_THICKNESS;
+    y += 1
+  ) {
+    for (
+      let x = BOUNDARY_THICKNESS;
+      x < playfield.width - BOUNDARY_THICKNESS;
+      x += 1
+    ) {
       totalRevealableCells += 1;
 
       const state = getCellState(playfield, x, y);

@@ -51,11 +51,11 @@ As gameplay is added, keep code grouped by behavior instead of by abstract engin
 
 The current build keeps the grid-first architecture and layers presentation, audio, and stabilization fixes on top of the same HUD, timer, and progression flow.
 
-- The playfield uses explicit cell states for hidden, revealed, boundary, and active trail space while a level background sits underneath the grid overlay.
+- The playfield uses explicit cell states for hidden, revealed, boundary, and active trail space, with a 2-cell-thick safe boundary around the playable interior while a level background sits underneath the grid overlay.
 - Board visuals are generated from procedural textures so the retro look stays lightweight and front-end only.
 - The scene advances the otter and enemies in fixed time steps, while enemy speed tuning is handled through deterministic per-enemy accumulators.
 - Player movement reports closed trails without owning flood-fill resolution.
-- Enemy routing stays in its own module and now builds a roster from centralized level config instead of hardcoded single-level definitions.
+- Enemy routing stays in its own module, builds a roster from centralized level config, and uses diagonal-only pathing with no corner cutting for both ferrets and chickens.
 - Territory capture remains a pure hidden-component analysis and still accepts ferret anchor cells so hidden ownership follows enemy positions after captures.
 - Run state now carries cumulative elapsed time alongside current level selection and lives.
 - Audio cues are synthesized at runtime through a small shared manager so menu and gameplay scenes can trigger feedback without asset-loading complexity.
