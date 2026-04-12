@@ -30,13 +30,16 @@ import {
   normalizeRunState,
 } from '../levels.js';
 import {
-  STEP_INTERVAL,
-  applyKeyState,
+  PLAYER_MOVE_INTERVAL_MS,
+  clearInputState,
   clearPlayerTrail,
   createInputState,
   createPlayerState,
   PLAYER_START,
+  pressDirection,
   resetPlayerTrail,
+  resolveRequestedDirection,
+  releaseDirection,
   snapPlayerMotion,
   stepPlayer,
 } from '../player.js';
@@ -137,13 +140,19 @@ export class GameScene extends Phaser.Scene {
     this.refreshHudView();
 
     if (!this.levelComplete && !this.gameOver) {
+      let shouldPauseSimulation = false;
+      const immediateStartResult = this.tryStartPlayerMoveImmediately(this.simulationTimeMs);
+
+      if (immediateStartResult.performed) {
+        shouldPauseSimulation = immediateStartResult.shouldPauseSimulation;
+      }
+
       this.simulationAccumulatorMs = Math.min(
         this.simulationAccumulatorMs + frameDeltaMs,
         MAX_ACCUMULATED_TIME_MS,
       );
       this.lastFrameTimeMs = time;
 
-      let shouldPauseSimulation = false;
       measurePerf(this.perfTracker, 'simulation', () => {
         while (
           this.simulationAccumulatorMs >= SIMULATION_STEP_MS &&
@@ -210,7 +219,7 @@ export class GameScene extends Phaser.Scene {
         return;
       }
 
-      const directionName = applyKeyState(this.inputState, event.code, true);
+      const directionName = pressDirection(this.inputState, event.code);
 
       if (directionName) {
         resumeAudio(this.game);
@@ -221,7 +230,7 @@ export class GameScene extends Phaser.Scene {
         event.preventDefault();
       }
 
-      applyKeyState(this.inputState, event.code, false);
+      releaseDirection(this.inputState, event.code);
     };
 
     this.input.keyboard.on('keydown', this.keyDownHandler);
@@ -233,6 +242,7 @@ export class GameScene extends Phaser.Scene {
         this.backgroundMaskGraphics.destroy();
         this.backgroundMaskGraphics = null;
       }
+      clearInputState(this.inputState);
       hideHud(this.hud);
       this.clearPendingTransition();
       this.perfTracker?.detach();
@@ -285,6 +295,13 @@ export class GameScene extends Phaser.Scene {
         currentDirection: this.player.currentDirection,
         isTrailActive: this.player.isTrailActive,
         trailLength: this.player.trailCells.length,
+      },
+      input: {
+        heldDirectionOrder: [...this.inputState.heldDirectionOrder],
+        latestHeldDirection: this.inputState.latestHeldDirection,
+        fallbackHeldDirection: this.inputState.fallbackHeldDirection,
+        latchedDirection: this.inputState.latchedDirection,
+        requestedDirection: resolveRequestedDirection(this.inputState),
       },
       cellState: getCellState(this.playfield, this.player.x, this.player.y),
     };
@@ -385,7 +402,7 @@ export class GameScene extends Phaser.Scene {
   stopPlayerMotion(timeMs = this.simulationTimeMs) {
     this.player.currentDirection = null;
     this.player.queuedDirection = null;
-    this.inputState.requestedDirection = null;
+    clearInputState(this.inputState);
     snapPlayerMotion(this.player, timeMs);
   }
 
@@ -559,17 +576,120 @@ export class GameScene extends Phaser.Scene {
 
     this.playerStepAccumulatorMs += stepDeltaMs;
 
-    if (this.playerStepAccumulatorMs >= STEP_INTERVAL) {
-      this.playerStepAccumulatorMs -= STEP_INTERVAL;
+    if (this.playerStepAccumulatorMs >= PLAYER_MOVE_INTERVAL_MS) {
+      this.playerStepAccumulatorMs -= PLAYER_MOVE_INTERVAL_MS;
       playerStepResult = stepPlayer(
         this.player,
         this.playfield,
         this.inputState,
         simulationTimeMs - this.playerStepAccumulatorMs,
-        STEP_INTERVAL,
+        PLAYER_MOVE_INTERVAL_MS,
       );
     }
 
+    if (this.processPlayerStepConsequences(playerStepResult, simulationTimeMs)) {
+      return true;
+    }
+
+    const enemyStepResult = stepEnemies(
+      this.enemies,
+      this.playfield,
+      stepDeltaMs,
+      simulationTimeMs,
+    );
+    const collisionResult = findEnemyCollisions(
+      this.enemies,
+      this.playfield,
+      this.player,
+    );
+
+    if (collisionResult.trailHit || collisionResult.playerHit) {
+      this.handleLifeLoss(collisionResult);
+      return true;
+    }
+
+    this.refreshBoardForStep(playerStepResult, enemyStepResult);
+
+    return false;
+  }
+
+  updateEntityRenderState(timeMs) {
+    measurePerf(this.perfTracker, 'interpolation', () => {
+      updateMotion(this.player, timeMs);
+      this.enemies.forEach((enemy) => {
+        updateMotion(enemy, timeMs);
+      });
+    });
+  }
+
+  snapAllEntityMotion(timeMs = this.simulationTimeMs) {
+    snapPlayerMotion(this.player, timeMs);
+    this.enemies.forEach((enemy) => {
+      enemy.previousX = enemy.x;
+      enemy.previousY = enemy.y;
+      enemy.renderX = enemy.x;
+      enemy.renderY = enemy.y;
+      enemy.motionFromX = enemy.x;
+      enemy.motionFromY = enemy.y;
+      enemy.motionStartTimeMs = timeMs;
+      enemy.motionDurationMs = 0;
+      enemy.isInMotion = false;
+    });
+  }
+
+  resetSimulationClock(referenceTimeMs) {
+    this.lastFrameTimeMs = referenceTimeMs;
+    this.simulationAccumulatorMs = 0;
+    this.simulationTimeMs = referenceTimeMs;
+    this.playerStepAccumulatorMs = 0;
+  }
+
+  tryStartPlayerMoveImmediately(simulationTimeMs = this.simulationTimeMs) {
+    if (
+      this.gameOver ||
+      this.levelComplete ||
+      this.player.isInMotion ||
+      this.player.currentDirection ||
+      this.playerStepAccumulatorMs > 0 ||
+      !resolveRequestedDirection(this.inputState)
+    ) {
+      return {
+        performed: false,
+        shouldPauseSimulation: false,
+      };
+    }
+
+    const playerStepResult = stepPlayer(
+      this.player,
+      this.playfield,
+      this.inputState,
+      simulationTimeMs,
+      PLAYER_MOVE_INTERVAL_MS,
+    );
+
+    if (!playerStepResult.moved && !playerStepResult.selfCollision) {
+      return {
+        performed: false,
+        shouldPauseSimulation: false,
+      };
+    }
+
+    if (this.processPlayerStepConsequences(playerStepResult, simulationTimeMs)) {
+      return {
+        performed: true,
+        shouldPauseSimulation: true,
+      };
+    }
+
+    this.refreshBoardForStep(playerStepResult, { moved: false });
+
+    return {
+      performed: true,
+      shouldPauseSimulation: false,
+    };
+  }
+
+  processPlayerStepConsequences(playerStepResult, simulationTimeMs) {
     if (playerStepResult.selfCollision) {
       this.handleLifeLoss({
         playerHit: false,
@@ -604,66 +724,26 @@ export class GameScene extends Phaser.Scene {
       return true;
     }
 
-    const enemyStepResult = stepEnemies(
-      this.enemies,
-      this.playfield,
-      stepDeltaMs,
-      simulationTimeMs,
-    );
-    const collisionResult = findEnemyCollisions(
-      this.enemies,
-      this.playfield,
-      this.player,
-    );
+    return false;
+  }
 
-    if (collisionResult.trailHit || collisionResult.playerHit) {
-      this.handleLifeLoss(collisionResult);
-      return true;
+  refreshBoardForStep(playerStepResult, enemyStepResult) {
+    if (playerStepResult.trailClosed) {
+      this.refreshBoardView();
+      return;
     }
 
-    if (
-      playerStepResult.trailClosed
-    ) {
-      this.refreshBoardView();
-    } else if (playerStepResult.trailUpdated) {
+    if (playerStepResult.trailUpdated) {
       this.refreshBoardViewWithOptions({
         staticBoardDirty: false,
         trailDirty: true,
       });
+      return;
     }
 
-    return false;
-  }
-
-  updateEntityRenderState(timeMs) {
-    measurePerf(this.perfTracker, 'interpolation', () => {
-      updateMotion(this.player, timeMs);
-      this.enemies.forEach((enemy) => {
-        updateMotion(enemy, timeMs);
-      });
-    });
-  }
-
-  snapAllEntityMotion(timeMs = this.simulationTimeMs) {
-    snapPlayerMotion(this.player, timeMs);
-    this.enemies.forEach((enemy) => {
-      enemy.previousX = enemy.x;
-      enemy.previousY = enemy.y;
-      enemy.renderX = enemy.x;
-      enemy.renderY = enemy.y;
-      enemy.motionFromX = enemy.x;
-      enemy.motionFromY = enemy.y;
-      enemy.motionStartTimeMs = timeMs;
-      enemy.motionDurationMs = 0;
-      enemy.isInMotion = false;
-    });
-  }
-
-  resetSimulationClock(referenceTimeMs) {
-    this.lastFrameTimeMs = referenceTimeMs;
-    this.simulationAccumulatorMs = 0;
-    this.simulationTimeMs = referenceTimeMs;
-    this.playerStepAccumulatorMs = 0;
+    if (enemyStepResult.moved) {
+      this.updateDebugSnapshot();
+    }
   }
 }
 

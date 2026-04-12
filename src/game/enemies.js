@@ -1,5 +1,4 @@
 import { CELL_STATES, getCellState, isInsideGrid } from './playfield.js';
-import { STEP_INTERVAL } from './player.js';
 import { createMotionState, snapMotionToGrid, startGridMotion } from './motion.js';
 
 export const ENEMY_KINDS = {
@@ -40,6 +39,7 @@ const CHICKEN_SPAWNS = [
   { x: 62, y: 22, direction: 'downRight' },
   { x: 1, y: 26, direction: 'upLeft' },
 ];
+const ENEMY_BASE_MOVE_INTERVAL_MS = 80;
 
 export function createEnemyRoster(levelConfig) {
   const ferrets = buildEnemyGroup(
@@ -342,7 +342,7 @@ function buildEnemyGroup(kind, count, speed, spawnPresets) {
 function resolveEnemyMoveInterval(speed) {
   const normalizedSpeed = Number.isFinite(speed) && speed > 0 ? speed : 1;
 
-  return STEP_INTERVAL / normalizedSpeed;
+  return ENEMY_BASE_MOVE_INTERVAL_MS / normalizedSpeed;
 }
 
 function addPreservationSeed(seeds, seen, x, y) {

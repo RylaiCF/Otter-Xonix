@@ -30,6 +30,8 @@ This repository is in the final stabilization milestone. The current build inclu
 - a fixed 2-cell safe boundary start position
 - keyboard movement with Arrow keys and WASD
 - one key press keeps movement active until redirected, blocked, or stopped by a completed capture
+- held movement input now preserves the latest direction as turn intent until it becomes legal or is released
+- starting from idle applies the first legal movement command immediately instead of waiting for the next full player step window
 - visually smoothed otter, ferret, and chicken movement layered over the same fixed-step grid logic
 - a capped fixed-step simulation loop that reduces visible burst catch-up after short frame drops
 - active trail creation while moving from safe territory into hidden territory

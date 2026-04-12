@@ -11,7 +11,7 @@ import {
 } from './playfield.js';
 import { createMotionState, snapMotionToGrid, startGridMotion } from './motion.js';
 
-export const STEP_INTERVAL = 80;
+export const PLAYER_MOVE_INTERVAL_MS = 64;
 export const PLAYER_START = { x: 32, y: GRID_HEIGHT - BOUNDARY_THICKNESS };
 
 export const DIRECTIONS = {
@@ -54,22 +54,77 @@ export function createPlayerState() {
 
 export function createInputState() {
   return {
-    requestedDirection: null,
+    heldDirections: {
+      up: false,
+      down: false,
+      left: false,
+      right: false,
+    },
+    heldDirectionOrder: [],
+    latestHeldDirection: null,
+    fallbackHeldDirection: null,
+    latchedDirection: null,
   };
 }
 
-export function applyKeyState(inputState, code, isDown) {
+export function pressDirection(inputState, code) {
   const directionName = DIRECTION_KEYS[code];
 
   if (!directionName) {
     return null;
   }
 
-  if (isDown) {
-    inputState.requestedDirection = directionName;
+  if (inputState.heldDirections[directionName]) {
+    return null;
   }
 
+  inputState.heldDirections[directionName] = true;
+  inputState.latchedDirection = directionName;
+  inputState.heldDirectionOrder = inputState.heldDirectionOrder.filter(
+    (heldDirection) => heldDirection !== directionName,
+  );
+  inputState.heldDirectionOrder.push(directionName);
+  updateHeldDirectionPriority(inputState);
+
   return directionName;
+}
+
+export function releaseDirection(inputState, code) {
+  const directionName = DIRECTION_KEYS[code];
+
+  if (!directionName) {
+    return null;
+  }
+
+  inputState.heldDirections[directionName] = false;
+  inputState.heldDirectionOrder = inputState.heldDirectionOrder.filter(
+    (heldDirection) => heldDirection !== directionName,
+  );
+  updateHeldDirectionPriority(inputState);
+
+  return directionName;
+}
+
+export function resolveRequestedDirection(inputState) {
+  return (
+    inputState.latchedDirection ??
+    inputState.latestHeldDirection ??
+    inputState.fallbackHeldDirection ??
+    null
+  );
+}
+
+export function clearInputState(inputState) {
+  inputState.heldDirections.up = false;
+  inputState.heldDirections.down = false;
+  inputState.heldDirections.left = false;
+  inputState.heldDirections.right = false;
+  inputState.heldDirectionOrder = [];
+  inputState.latestHeldDirection = null;
+  inputState.fallbackHeldDirection = null;
+  inputState.latchedDirection = null;
+
+  return inputState;
 }
 
 export function stepPlayer(
@@ -77,12 +132,9 @@ export function stepPlayer(
   playfield,
   inputState,
   motionTimeMs,
-  moveDurationMs = STEP_INTERVAL,
+  moveDurationMs = PLAYER_MOVE_INTERVAL_MS,
 ) {
-  if (inputState.requestedDirection) {
-    player.queuedDirection = inputState.requestedDirection;
-    inputState.requestedDirection = null;
-  }
+  player.queuedDirection = resolveRequestedDirection(inputState);
 
   const directionResult = resolveDirection(player, playfield);
   const directionName = directionResult.directionName;
@@ -100,6 +152,7 @@ export function stepPlayer(
   }
 
   if (!directionName) {
+    clearInactiveLatchedDirection(inputState, player.currentDirection);
     player.currentDirection = null;
     player.queuedDirection = null;
     return {
@@ -115,6 +168,8 @@ export function stepPlayer(
   const nextX = player.x + direction.dx;
   const nextY = player.y + direction.dy;
   const nextState = getCellState(playfield, nextX, nextY);
+
+  consumeLatchedDirection(inputState, directionName);
 
   player.currentDirection = directionName;
   player.queuedDirection = null;
@@ -269,4 +324,33 @@ function shouldIgnoreReverseIntoTrail(player, playfield, directionName) {
 
 function isOppositeDirection(directionName, currentDirection) {
   return OPPOSITE_DIRECTIONS[directionName] === currentDirection;
+}
+
+function updateHeldDirectionPriority(inputState) {
+  inputState.latestHeldDirection =
+    inputState.heldDirectionOrder[inputState.heldDirectionOrder.length - 1] ?? null;
+  inputState.fallbackHeldDirection =
+    inputState.heldDirectionOrder[inputState.heldDirectionOrder.length - 2] ?? null;
+}
+
+function consumeLatchedDirection(inputState, directionName) {
+  if (inputState.latchedDirection === directionName) {
+    inputState.latchedDirection = null;
+  }
+}
+
+function clearInactiveLatchedDirection(inputState, currentDirection) {
+  if (!inputState.latchedDirection) {
+    return;
+  }
+
+  if (currentDirection) {
+    return;
+  }
+
+  if (inputState.heldDirections[inputState.latchedDirection]) {
+    return;
+  }
+
+  inputState.latchedDirection = null;
 }
