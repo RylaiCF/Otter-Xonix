@@ -10,7 +10,7 @@ app.innerHTML = `
         <p class="app-shell__eyebrow">Retro Arcade Territory Runner</p>
         <h1>Otter Xonix</h1>
         <p class="app-shell__tagline">
-          Reveal hidden river murals, outmaneuver ferrets, and keep every capture readable.
+          Cut through hidden territory, close the loop, and outmaneuver ferrets across five levels.
         </p>
       </div>
       <p class="app-shell__status">
@@ -20,9 +20,9 @@ app.innerHTML = `
 
     <main class="app-shell__main">
       <div class="app-shell__marquee" aria-hidden="true">
+        <span>5 levels</span>
         <span>Desktop only</span>
         <span>Keyboard controlled</span>
-        <span>English UI</span>
         <span>Vanilla JavaScript + Phaser 3 + Vite</span>
       </div>
       <div class="game-frame">
@@ -38,13 +38,6 @@ app.innerHTML = `
         ></div>
       </div>
     </main>
-
-    <footer class="app-shell__footer">
-      <span>5 levels</span>
-      <span>75% reveal target</span>
-      <span>No backend</span>
-      <span>Original lightweight procedural visuals</span>
-    </footer>
   </div>
 `;
 

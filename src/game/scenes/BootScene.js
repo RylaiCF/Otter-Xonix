@@ -42,6 +42,7 @@ export class BootScene extends Phaser.Scene {
     const menuContent = buildMenuContent(data, getTotalLevelCount());
     const accent = menuContent.accent;
     const graphics = this.add.graphics();
+    const layout = getMenuLayout(width, height);
 
     ensureRetroTextures(this);
     hideHud();
@@ -49,12 +50,33 @@ export class BootScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor(RETRO_COLORS.background);
 
     drawMenuBackground(this, graphics, accent, width, height);
-    drawPanelFrame(graphics, 74, 70, width - 148, height - 140, accent);
-    drawPanelFrame(graphics, 118, 166, width - 236, 214, accent);
-    drawPanelFrame(graphics, 118, 410, width - 236, 200, RETRO_COLORS.boundaryGlow);
+    drawPanelFrame(
+      graphics,
+      layout.outerPanel.x,
+      layout.outerPanel.y,
+      layout.outerPanel.width,
+      layout.outerPanel.height,
+      accent,
+    );
+    drawPanelFrame(
+      graphics,
+      layout.heroPanel.x,
+      layout.heroPanel.y,
+      layout.heroPanel.width,
+      layout.heroPanel.height,
+      accent,
+    );
+    drawPanelFrame(
+      graphics,
+      layout.infoPanel.x,
+      layout.infoPanel.y,
+      layout.infoPanel.width,
+      layout.infoPanel.height,
+      RETRO_COLORS.boundaryGlow,
+    );
 
     this.add
-      .text(width / 2, 112, menuContent.banner, {
+      .text(width / 2, layout.bannerY, menuContent.banner, {
         fontFamily: '"Lucida Console", "Courier New", monospace',
         fontSize: '14px',
         color: RETRO_COLORS.textSecondary,
@@ -63,7 +85,7 @@ export class BootScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     this.add
-      .text(width / 2, 210, 'OTTER XONIX', {
+      .text(width / 2, layout.titleY, 'OTTER XONIX', {
         fontFamily: '"Palatino Linotype", "Book Antiqua", serif',
         fontSize: '62px',
         color: RETRO_COLORS.textPrimary,
@@ -73,7 +95,7 @@ export class BootScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     this.add
-      .text(width / 2, 268, menuContent.subtitle, {
+      .text(width / 2, layout.subtitleY, menuContent.subtitle, {
         fontFamily: '"Lucida Console", "Courier New", monospace',
         fontSize: '20px',
         color: Phaser.Display.Color.IntegerToColor(accent).rgba,
@@ -83,24 +105,25 @@ export class BootScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     this.add
-      .text(width / 2, 344, menuContent.centerCopy, {
+      .text(width / 2, menuContent.centerCopyY ?? layout.centerCopyY, menuContent.centerCopy, {
         fontFamily: '"Lucida Console", "Courier New", monospace',
-        fontSize: '22px',
+        fontSize: menuContent.centerCopyFontSize ?? '22px',
         color: RETRO_COLORS.textPrimary,
         align: 'center',
-        lineSpacing: 10,
+        lineSpacing: menuContent.centerCopyLineSpacing ?? 10,
+        wordWrap: { width: layout.heroPanel.width - 144, useAdvancedWrap: false },
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5, 0);
 
     this.add
-      .text(146, 442, menuContent.infoTitle, {
+      .text(layout.infoPanel.x + 28, layout.infoPanel.y + 32, menuContent.infoTitle, {
         fontFamily: '"Lucida Console", "Courier New", monospace',
         fontSize: '15px',
         color: RETRO_COLORS.textSecondary,
         letterSpacing: 3,
       });
 
-    this.add.text(146, 482, menuContent.infoLines.join('\n'), {
+    this.add.text(layout.infoPanel.x + 28, layout.infoPanel.y + 72, menuContent.infoLines.join('\n'), {
       fontFamily: '"Lucida Console", "Courier New", monospace',
       fontSize: '20px',
       color: RETRO_COLORS.textPrimary,
@@ -108,16 +131,21 @@ export class BootScene extends Phaser.Scene {
     });
 
     this.soundStatusText = this.add
-      .text(width - 146, 604, '', {
-        fontFamily: '"Lucida Console", "Courier New", monospace',
-        fontSize: '18px',
-        color: '#fff3c8',
-        align: 'right',
-      })
-      .setOrigin(1, 0.5);
+      .text(
+        layout.infoPanel.x + layout.infoPanel.width - 28,
+        layout.infoPanel.y + layout.infoPanel.height - 26,
+        '',
+        {
+          fontFamily: '"Lucida Console", "Courier New", monospace',
+          fontSize: '18px',
+          color: '#fff3c8',
+          align: 'right',
+        },
+      )
+      .setOrigin(1, 1);
 
     const prompt = this.add
-      .text(width / 2, 664, menuContent.footerCopy, {
+      .text(width / 2, layout.footerY, menuContent.footerCopy, {
         fontFamily: '"Lucida Console", "Courier New", monospace',
         fontSize: '24px',
         color: '#fff3c8',
@@ -137,7 +165,7 @@ export class BootScene extends Phaser.Scene {
       repeat: -1,
     });
 
-    addMenuIcons(this, accent);
+    addMenuIcons(this, accent, layout);
     this.updateSoundStatusText();
     this.playMenuEntryCue(data);
     this.registerStartInput();
@@ -238,13 +266,19 @@ function drawMenuBackground(scene, graphics, accent, width, height) {
   graphics.strokeRoundedRect(62, 62, width - 124, height - 124, 26);
 }
 
-function addMenuIcons(scene, accent) {
+function addMenuIcons(scene, accent, layout) {
+  const iconY = layout.titleY;
+
   scene.add
-    .image(190, 214, RETRO_TEXTURE_KEYS.otter)
+    .image(layout.heroPanel.x + 72, iconY, RETRO_TEXTURE_KEYS.otter)
     .setDisplaySize(48, 48)
     .setTint(accent === RETRO_COLORS.danger ? 0xffffff : 0xfff5dc);
-  scene.add.image(836, 214, RETRO_TEXTURE_KEYS.ferret).setDisplaySize(48, 48);
-  scene.add.image(882, 226, RETRO_TEXTURE_KEYS.chicken).setDisplaySize(48, 48);
+  scene
+    .add.image(layout.heroPanel.x + layout.heroPanel.width - 94, iconY, RETRO_TEXTURE_KEYS.ferret)
+    .setDisplaySize(48, 48);
+  scene
+    .add.image(layout.heroPanel.x + layout.heroPanel.width - 48, iconY, RETRO_TEXTURE_KEYS.chicken)
+    .setDisplaySize(48, 48);
 }
 
 function preloadEntitySprite(scene, textureKey, assetPath) {
@@ -271,11 +305,14 @@ function buildMenuContent(data, totalLevels) {
         `FINAL REVEAL  ${formatPercent(data.revealPercent ?? 0)}`,
         `TOTAL TIME  ${formatRunTime(data.totalTimeMs ?? 0)}`,
       ].join('\n'),
+      centerCopyFontSize: '17px',
+      centerCopyLineSpacing: 4,
+      centerCopyY: 296,
       footerCopy: 'PRESS ENTER OR SPACE TO START A NEW RUN',
       infoTitle: 'RUN SUMMARY',
       infoLines: [
-        'The otter brought every mural into the light.',
-        'Ferrets stayed trapped in the hidden riverbeds.',
+        'The otter cleared the full five-level run.',
+        'Ferrets stayed trapped in the hidden territory.',
         'Chickens kept to the safe edge and open ground.',
       ],
     };
@@ -288,10 +325,9 @@ function buildMenuContent(data, totalLevels) {
       subtitle: 'GAME OVER',
       centerCopy: [
         `REACHED LEVEL ${data.levelNumber ?? 1} OF ${totalLevels}`,
-        `REVEAL BEFORE DEFEAT  ${formatPercent(data.revealPercent ?? 0)}`,
-        `LAST HIT  ${(data.lastDeathReason ?? 'enemy contact').toUpperCase()}`,
         `TOTAL TIME  ${formatRunTime(data.totalTimeMs ?? 0)}`,
       ].join('\n'),
+      centerCopyY: 306,
       footerCopy: 'PRESS ENTER OR SPACE TO TRY AGAIN',
       infoTitle: 'FIELD NOTES',
       infoLines: [
@@ -305,12 +341,12 @@ function buildMenuContent(data, totalLevels) {
   return {
     accent: RETRO_COLORS.warning,
     banner: 'RETRO ARCADE EDITION',
-    subtitle: 'REVEAL THE RIVER ART',
+    subtitle: 'CLAIM THE HIDDEN FIELD',
     centerCopy: [
-      `PLAY ${totalLevels} SEQUENTIAL LEVELS`,
-      'CARVE THROUGH HIDDEN SPACE AND RETURN TO SAFETY',
-      'REVEAL 75.0% OF EACH IMAGE TO ADVANCE',
+      'CUT THROUGH HIDDEN SPACE AND CLOSE THE LOOP',
+      'CAPTURE 75% OF EACH LEVEL TO ADVANCE',
     ].join('\n'),
+    centerCopyY: 306,
     footerCopy: 'PRESS ENTER OR SPACE TO START',
     infoTitle: 'RULES OF THE BOARD',
     infoLines: [
@@ -338,4 +374,36 @@ function updateMenuDebugSnapshot(data) {
 
 function isHandledMenuKey(code) {
   return code === 'Enter' || code === 'Space' || code === 'KeyM';
+}
+
+function getMenuLayout(width, height) {
+  const outerPanel = {
+    x: 74,
+    y: 70,
+    width: width - 148,
+    height: height - 140,
+  };
+  const heroPanel = {
+    x: 118,
+    y: 166,
+    width: width - 236,
+    height: 214,
+  };
+  const infoPanel = {
+    x: 118,
+    y: 410,
+    width: width - 236,
+    height: 200,
+  };
+
+  return {
+    outerPanel,
+    heroPanel,
+    infoPanel,
+    bannerY: outerPanel.y + 42,
+    titleY: heroPanel.y + 44,
+    subtitleY: heroPanel.y + 102,
+    centerCopyY: heroPanel.y + 140,
+    footerY: outerPanel.y + outerPanel.height - 40,
+  };
 }
