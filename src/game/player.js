@@ -92,6 +92,7 @@ export function stepPlayer(
     player.queuedDirection = null;
     return {
       moved: false,
+      trailUpdated: false,
       trailClosed: false,
       closedTrailCells: [],
       selfCollision: true,
@@ -103,6 +104,7 @@ export function stepPlayer(
     player.queuedDirection = null;
     return {
       moved: false,
+      trailUpdated: false,
       trailClosed: false,
       closedTrailCells: [],
       selfCollision: false,
@@ -124,6 +126,7 @@ export function stepPlayer(
     if (player.isTrailActive) {
       return {
         moved: true,
+        trailUpdated: false,
         trailClosed: true,
         closedTrailCells: [...player.trailCells],
         selfCollision: false,
@@ -132,6 +135,7 @@ export function stepPlayer(
 
     return {
       moved: true,
+      trailUpdated: false,
       trailClosed: false,
       closedTrailCells: [],
       selfCollision: false,
@@ -147,6 +151,7 @@ export function stepPlayer(
 
   return {
     moved: true,
+    trailUpdated: nextState === CELL_STATES.HIDDEN,
     trailClosed: false,
     closedTrailCells: [],
     selfCollision: false,

@@ -10,20 +10,30 @@ export function resolveTerritoryCapture(
   const revealTargetPercent =
     options.revealTargetPercent ?? LEVEL_REVEAL_TARGET_PERCENT;
   const preservedHiddenSeeds = options.preservedHiddenSeeds ?? [];
-  const revealedTrailCells = dedupeCells(trailCells);
+  const revealedTrailCells = dedupeCells(trailCells, playfield);
   const hiddenComponents = findHiddenComponents(playfield);
   const preservedComponentState = resolvePreservedComponentIndexes(
+    playfield,
     hiddenComponents,
     preservedHiddenSeeds,
   );
-  const capturedCells = hiddenComponents.flatMap((component, index) =>
-    preservedComponentState.indexes.has(index) ? [] : component,
+  const capturedCells = [];
+  const preservedHiddenCells = [];
+
+  hiddenComponents.forEach((component, index) => {
+    if (preservedComponentState.indexes.has(index)) {
+      preservedHiddenCells.push(...component);
+      return;
+    }
+
+    capturedCells.push(...component);
+  });
+
+  const revealedCells = dedupeCells(
+    [...revealedTrailCells, ...capturedCells],
+    playfield,
   );
-  const revealedCells = dedupeCells([...revealedTrailCells, ...capturedCells]);
   const revealStats = calculatePostCaptureRevealStats(playfield, revealedCells);
-  const preservedHiddenCells = hiddenComponents.flatMap((component, index) =>
-    preservedComponentState.indexes.has(index) ? component : [],
-  );
 
   return {
     revealedCells,
@@ -37,7 +47,7 @@ export function resolveTerritoryCapture(
 }
 
 function findHiddenComponents(playfield) {
-  const visited = new Set();
+  const visited = new Uint8Array(playfield.width * playfield.height);
   const components = [];
 
   for (
@@ -54,9 +64,9 @@ function findHiddenComponents(playfield) {
         continue;
       }
 
-      const cellId = createCellId(x, y);
+      const cellId = createCellId(playfield, x, y);
 
-      if (visited.has(cellId)) {
+      if (visited[cellId] === 1) {
         continue;
       }
 
@@ -70,29 +80,37 @@ function findHiddenComponents(playfield) {
 function floodFillHiddenComponent(playfield, startX, startY, visited) {
   const cells = [];
   const queue = [{ x: startX, y: startY }];
-  visited.add(createCellId(startX, startY));
+  let queueIndex = 0;
 
-  while (queue.length > 0) {
-    const { x, y } = queue.shift();
+  visited[createCellId(playfield, startX, startY)] = 1;
+
+  while (queueIndex < queue.length) {
+    const { x, y } = queue[queueIndex];
+    queueIndex += 1;
     cells.push({ x, y });
 
-    for (const neighbor of getNeighbors(x, y)) {
-      const neighborId = createCellId(neighbor.x, neighbor.y);
-
-      if (visited.has(neighborId)) {
-        continue;
-      }
-
-      if (getCellState(playfield, neighbor.x, neighbor.y) !== CELL_STATES.HIDDEN) {
-        continue;
-      }
-
-      visited.add(neighborId);
-      queue.push(neighbor);
-    }
+    visitNeighbor(playfield, x + 1, y, visited, queue);
+    visitNeighbor(playfield, x - 1, y, visited, queue);
+    visitNeighbor(playfield, x, y + 1, visited, queue);
+    visitNeighbor(playfield, x, y - 1, visited, queue);
   }
 
   return cells;
+}
+
+function visitNeighbor(playfield, x, y, visited, queue) {
+  const cellId = createCellId(playfield, x, y);
+
+  if (visited[cellId] === 1) {
+    return;
+  }
+
+  if (getCellState(playfield, x, y) !== CELL_STATES.HIDDEN) {
+    return;
+  }
+
+  visited[cellId] = 1;
+  queue.push({ x, y });
 }
 
 function findLargestComponentIndex(components) {
@@ -109,22 +127,24 @@ function findLargestComponentIndex(components) {
   return largestIndex;
 }
 
-function resolvePreservedComponentIndexes(components, preservedHiddenSeeds) {
-  const componentLookup = new Map();
+function resolvePreservedComponentIndexes(playfield, components, preservedHiddenSeeds) {
+  const componentLookup = new Int32Array(playfield.width * playfield.height);
   const hasPreservationSeeds = preservedHiddenSeeds.length > 0;
+
+  componentLookup.fill(-1);
 
   components.forEach((component, index) => {
     component.forEach(({ x, y }) => {
-      componentLookup.set(createCellId(x, y), index);
+      componentLookup[createCellId(playfield, x, y)] = index;
     });
   });
 
   const preservedIndexes = new Set();
 
   preservedHiddenSeeds.forEach(({ x, y }) => {
-    const componentIndex = componentLookup.get(createCellId(x, y));
+    const componentIndex = componentLookup[createCellId(playfield, x, y)];
 
-    if (typeof componentIndex === 'number') {
+    if (componentIndex >= 0) {
       preservedIndexes.add(componentIndex);
     }
   });
@@ -153,9 +173,13 @@ function resolvePreservedComponentIndexes(components, preservedHiddenSeeds) {
 }
 
 function calculatePostCaptureRevealStats(playfield, revealedCells) {
-  const revealedCellIds = new Set(revealedCells.map(({ x, y }) => createCellId(x, y)));
+  const revealedCellIds = new Uint8Array(playfield.width * playfield.height);
   let totalRevealableCells = 0;
   let revealedCount = 0;
+
+  revealedCells.forEach(({ x, y }) => {
+    revealedCellIds[createCellId(playfield, x, y)] = 1;
+  });
 
   for (
     let y = BOUNDARY_THICKNESS;
@@ -171,7 +195,10 @@ function calculatePostCaptureRevealStats(playfield, revealedCells) {
 
       const state = getCellState(playfield, x, y);
 
-      if (state === CELL_STATES.REVEALED || revealedCellIds.has(createCellId(x, y))) {
+      if (
+        state === CELL_STATES.REVEALED ||
+        revealedCellIds[createCellId(playfield, x, y)] === 1
+      ) {
         revealedCount += 1;
       }
     }
@@ -185,33 +212,24 @@ function calculatePostCaptureRevealStats(playfield, revealedCells) {
   };
 }
 
-function dedupeCells(cells) {
+function dedupeCells(cells, playfield) {
   const uniqueCells = [];
-  const seen = new Set();
+  const seen = new Uint8Array(playfield.width * playfield.height);
 
   cells.forEach(({ x, y }) => {
-    const cellId = createCellId(x, y);
+    const cellId = createCellId(playfield, x, y);
 
-    if (seen.has(cellId)) {
+    if (seen[cellId] === 1) {
       return;
     }
 
-    seen.add(cellId);
+    seen[cellId] = 1;
     uniqueCells.push({ x, y });
   });
 
   return uniqueCells;
 }
 
-function getNeighbors(x, y) {
-  return [
-    { x: x + 1, y },
-    { x: x - 1, y },
-    { x, y: y + 1 },
-    { x, y: y - 1 },
-  ];
-}
-
-function createCellId(x, y) {
-  return `${x},${y}`;
+function createCellId(playfield, x, y) {
+  return y * playfield.width + x;
 }

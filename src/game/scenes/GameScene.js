@@ -12,6 +12,7 @@ import {
 } from '../boardRenderer.js';
 import { createHudRenderer, hideHud, renderHud } from '../hudRenderer.js';
 import { updateMotion } from '../motion.js';
+import { createPerfTracker, measurePerf } from '../perfTracker.js';
 import {
   ENEMY_KINDS,
   createEnemyRoster,
@@ -82,6 +83,7 @@ export class GameScene extends Phaser.Scene {
     this.timerStartedAtMs = 0;
     this.currentRunTimeMs = 0;
     this.frozenRunTimeMs = null;
+    this.perfTracker = null;
   }
 
   create(data = {}) {
@@ -95,10 +97,11 @@ export class GameScene extends Phaser.Scene {
     this.player = createPlayerState();
     this.enemies = createEnemyRoster(this.activeLevel);
     this.inputState = createInputState();
+    this.perfTracker = createPerfTracker();
     this.timerStartedAtMs = getNowMs();
     this.currentRunTimeMs = this.runState.elapsedTimeMs;
     this.createBackgroundImage();
-    this.renderer = createBoardRenderer(this);
+    this.renderer = createBoardRenderer(this, this.perfTracker);
     this.hud = createHudRenderer();
     this.revealStats = getRevealStats(this.playfield);
     this.captureTargetPercent = this.activeLevel.revealTargetPercent;
@@ -124,42 +127,66 @@ export class GameScene extends Phaser.Scene {
   }
 
   update(time) {
+    const frameDeltaMs = getFrameDeltaMs(time, this.lastFrameTimeMs);
+    const perfFrameStartMs = this.perfTracker?.now();
+    let executedSteps = 0;
+    let simulationWasCapped = false;
+
+    this.perfTracker?.startFrame(perfFrameStartMs);
     this.syncRunTimer();
     this.refreshHudView();
 
     if (!this.levelComplete && !this.gameOver) {
       this.simulationAccumulatorMs = Math.min(
-        this.simulationAccumulatorMs + getFrameDeltaMs(time, this.lastFrameTimeMs),
+        this.simulationAccumulatorMs + frameDeltaMs,
         MAX_ACCUMULATED_TIME_MS,
       );
       this.lastFrameTimeMs = time;
 
       let shouldPauseSimulation = false;
-      let executedSteps = 0;
-
-      while (
+      measurePerf(this.perfTracker, 'simulation', () => {
+        while (
+          this.simulationAccumulatorMs >= SIMULATION_STEP_MS &&
+          !this.levelComplete &&
+          !this.gameOver &&
+          !shouldPauseSimulation &&
+          executedSteps < MAX_SIMULATION_STEPS_PER_FRAME
+        ) {
+          this.simulationAccumulatorMs -= SIMULATION_STEP_MS;
+          this.simulationTimeMs += SIMULATION_STEP_MS;
+          shouldPauseSimulation = this.advanceSimulationStep(
+            SIMULATION_STEP_MS,
+            this.simulationTimeMs,
+          );
+          executedSteps += 1;
+        }
+      });
+      simulationWasCapped =
+        executedSteps >= MAX_SIMULATION_STEPS_PER_FRAME &&
         this.simulationAccumulatorMs >= SIMULATION_STEP_MS &&
         !this.levelComplete &&
         !this.gameOver &&
-        !shouldPauseSimulation &&
-        executedSteps < MAX_SIMULATION_STEPS_PER_FRAME
-      ) {
-        this.simulationAccumulatorMs -= SIMULATION_STEP_MS;
-        this.simulationTimeMs += SIMULATION_STEP_MS;
-        shouldPauseSimulation = this.advanceSimulationStep(
-          SIMULATION_STEP_MS,
-          this.simulationTimeMs,
-        );
-        executedSteps += 1;
-      }
+        !shouldPauseSimulation;
     } else {
       this.lastFrameTimeMs = time;
       this.simulationAccumulatorMs = 0;
       this.simulationTimeMs = time;
+      this.perfTracker?.recordDuration('simulation', 0);
     }
 
+    this.perfTracker?.recordStepMetrics(executedSteps, simulationWasCapped);
     this.updateEntityRenderState(this.simulationTimeMs + this.simulationAccumulatorMs);
     this.refreshDynamicEntityView();
+    this.perfTracker?.finishFrame(this.perfTracker.now(), {
+      enemyCount: this.enemies.length,
+      executedSteps,
+      frameDeltaMs,
+      gameOver: this.gameOver,
+      levelComplete: this.levelComplete,
+      levelIndex: this.activeLevel.index,
+      simulationAccumulatorMs: this.simulationAccumulatorMs,
+      trailLength: this.player.trailCells.length,
+    });
   }
 
   registerKeyboardInput() {
@@ -208,6 +235,8 @@ export class GameScene extends Phaser.Scene {
       }
       hideHud(this.hud);
       this.clearPendingTransition();
+      this.perfTracker?.detach();
+      this.perfTracker = null;
     });
   }
 
@@ -361,34 +390,47 @@ export class GameScene extends Phaser.Scene {
   }
 
   refreshBoardView() {
-    renderBoardScene(this.renderer, this.playfield, this.player, {
-      captureTargetPercent: this.captureTargetPercent,
-      enemies: this.enemies,
-      gameOver: this.gameOver,
-      lastDeathSummary: this.lastDeathSummary,
-      levelLabel: this.activeLevel.label,
-      levelNumber: this.activeLevel.index + 1,
-      levelComplete: this.levelComplete,
-      lastCaptureSummary: this.lastCaptureSummary,
-      lives: this.lives,
-      revealStats: this.revealStats,
-      totalLevels: getTotalLevelCount(),
-      transitionSummary: this.transitionSummary,
+    this.refreshBoardViewWithOptions();
+  }
+
+  refreshBoardViewWithOptions(options = {}) {
+    measurePerf(this.perfTracker, 'refreshBoardView', () => {
+      this.perfTracker?.markBoardRedraw();
+      renderBoardScene(this.renderer, this.playfield, this.player, {
+        staticBoardDirty: options.staticBoardDirty ?? true,
+        trailDirty: options.trailDirty ?? true,
+        captureTargetPercent: this.captureTargetPercent,
+        enemies: this.enemies,
+        gameOver: this.gameOver,
+        lastDeathSummary: this.lastDeathSummary,
+        levelLabel: this.activeLevel.label,
+        levelNumber: this.activeLevel.index + 1,
+        levelComplete: this.levelComplete,
+        lastCaptureSummary: this.lastCaptureSummary,
+        lives: this.lives,
+        revealStats: this.revealStats,
+        totalLevels: getTotalLevelCount(),
+        transitionSummary: this.transitionSummary,
+      });
     });
     this.updateDebugSnapshot();
   }
 
   refreshDynamicEntityView() {
-    renderDynamicEntities(this.renderer, this.player, this.enemies, {
-      levelComplete: this.levelComplete,
+    measurePerf(this.perfTracker, 'refreshDynamicEntityView', () => {
+      renderDynamicEntities(this.renderer, this.playfield, this.player, this.enemies, {
+        levelComplete: this.levelComplete,
+      });
     });
   }
 
   refreshHudView() {
-    const changed = renderHud(this.hud, {
-      lives: this.lives,
-      levelNumber: this.activeLevel.index + 1,
-    });
+    const changed = measurePerf(this.perfTracker, 'refreshHudView', () =>
+      renderHud(this.hud, {
+        lives: this.lives,
+        levelNumber: this.activeLevel.index + 1,
+      }),
+    );
 
     if (changed) {
       this.updateDebugSnapshot();
@@ -509,6 +551,7 @@ export class GameScene extends Phaser.Scene {
   advanceSimulationStep(stepDeltaMs, simulationTimeMs) {
     let playerStepResult = {
       moved: false,
+      trailUpdated: false,
       trailClosed: false,
       closedTrailCells: [],
       selfCollision: false,
@@ -579,20 +622,25 @@ export class GameScene extends Phaser.Scene {
     }
 
     if (
-      playerStepResult.moved ||
-      playerStepResult.trailClosed ||
-      enemyStepResult.moved
+      playerStepResult.trailClosed
     ) {
       this.refreshBoardView();
+    } else if (playerStepResult.trailUpdated) {
+      this.refreshBoardViewWithOptions({
+        staticBoardDirty: false,
+        trailDirty: true,
+      });
     }
 
     return false;
   }
 
   updateEntityRenderState(timeMs) {
-    updateMotion(this.player, timeMs);
-    this.enemies.forEach((enemy) => {
-      updateMotion(enemy, timeMs);
+    measurePerf(this.perfTracker, 'interpolation', () => {
+      updateMotion(this.player, timeMs);
+      this.enemies.forEach((enemy) => {
+        updateMotion(enemy, timeMs);
+      });
     });
   }
 

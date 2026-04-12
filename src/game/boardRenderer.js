@@ -6,6 +6,7 @@ import {
   GRID_WIDTH,
   getCellState,
 } from './playfield.js';
+import { measurePerf } from './perfTracker.js';
 import { RETRO_COLORS, RETRO_TEXTURE_KEYS, ensureRetroTextures } from './retroStyle.js';
 
 const ENTITY_TEXTURE_BY_KIND = {
@@ -14,12 +15,13 @@ const ENTITY_TEXTURE_BY_KIND = {
 };
 const ENTITY_DISPLAY_SIZE = 26;
 
-export function createBoardRenderer(scene) {
+export function createBoardRenderer(scene, perfTracker = null) {
   ensureRetroTextures(scene);
 
   const boardWidth = GRID_WIDTH * CELL_SIZE;
   const boardHeight = GRID_HEIGHT * CELL_SIZE;
-  const boardGraphics = scene.add.graphics().setDepth(-1);
+  const staticBoardGraphics = scene.add.graphics().setDepth(-1);
+  const trailGraphics = scene.add.graphics().setDepth(0);
   const trailHeadGraphics = scene.add.graphics().setDepth(1);
 
   const playerSprite = scene.add
@@ -28,40 +30,61 @@ export function createBoardRenderer(scene) {
     .setDisplaySize(ENTITY_DISPLAY_SIZE, ENTITY_DISPLAY_SIZE);
 
   return {
-    boardGraphics,
     boardHeight,
     boardWidth,
     enemySprites: new Map(),
+    hasVisibleTrailLayer: false,
+    lastTrailBrightPhase: null,
+    perfTracker,
     playerFacing: 'right',
     playerSprite,
     scene,
+    staticBoardGraphics,
+    trailGraphics,
     trailHeadGraphics,
   };
 }
 
 export function renderBoardScene(renderer, playfield, player, sceneState = {}) {
-  const { boardGraphics, boardWidth, boardHeight } = renderer;
-  const trailBrightPhase = Math.floor(renderer.scene.time.now / 180) % 2 === 0;
+  const {
+    boardWidth,
+    boardHeight,
+    perfTracker,
+    staticBoardGraphics,
+  } = renderer;
+  const staticBoardDirty = sceneState.staticBoardDirty ?? true;
+  const trailDirty = sceneState.trailDirty ?? true;
 
-  boardGraphics.clear();
-  drawStateRuns(boardGraphics, playfield, CELL_STATES.HIDDEN, drawHiddenRun);
-  drawBoundaryBands(boardGraphics, boardWidth, boardHeight);
-  drawStateRuns(boardGraphics, playfield, CELL_STATES.ACTIVE_TRAIL, (graphics, x, y, width, height) => {
-    drawTrailRun(graphics, x, y, width, height, trailBrightPhase);
-  });
-
-  drawBoardBorder(boardGraphics, boardWidth, boardHeight);
-}
-
-export function renderDynamicEntities(renderer, player, enemies, sceneState = {}) {
-  if (sceneState.levelComplete) {
-    hideDynamicEntities(renderer);
-    return;
+  if (staticBoardDirty) {
+    measurePerf(perfTracker, 'renderBoard', () => {
+      measurePerf(perfTracker, 'renderBoardClear', () => {
+        staticBoardGraphics.clear();
+      });
+      measurePerf(perfTracker, 'renderBoardHidden', () => {
+        drawStateRuns(staticBoardGraphics, playfield, CELL_STATES.HIDDEN, drawHiddenRun);
+      });
+      measurePerf(perfTracker, 'renderBoardBoundary', () => {
+        drawBoundaryBands(staticBoardGraphics, boardWidth, boardHeight);
+        drawBoardBorder(staticBoardGraphics, boardWidth, boardHeight);
+      });
+    });
   }
 
-  renderTrailHeadOverlay(renderer, player);
-  updateEnemySprites(renderer, enemies);
-  updatePlayerSprite(renderer, player);
+  renderTrailLayer(renderer, playfield, player, trailDirty);
+}
+
+export function renderDynamicEntities(renderer, playfield, player, enemies, sceneState = {}) {
+  measurePerf(renderer.perfTracker, 'dynamicEntities', () => {
+    if (sceneState.levelComplete) {
+      hideDynamicEntities(renderer);
+      return;
+    }
+
+    renderTrailLayer(renderer, playfield, player, false);
+    renderTrailHeadOverlay(renderer, player);
+    updateEnemySprites(renderer, enemies);
+    updatePlayerSprite(renderer, player);
+  });
 }
 
 function drawStateRuns(graphics, playfield, targetState, drawRun) {
@@ -109,33 +132,35 @@ function drawTrailRun(graphics, x, y, width, height, trailBrightPhase) {
 }
 
 function renderTrailHeadOverlay(renderer, player) {
-  const trailHeadGraphics = renderer.trailHeadGraphics;
+  measurePerf(renderer.perfTracker, 'renderTrailHeadOverlay', () => {
+    const trailHeadGraphics = renderer.trailHeadGraphics;
 
-  trailHeadGraphics.clear();
+    trailHeadGraphics.clear();
 
-  if (!shouldRenderTrailHead(player)) {
-    return;
-  }
+    if (!shouldRenderTrailHead(player)) {
+      return;
+    }
 
-  const targetCellLeft = player.trailHead.toX * CELL_SIZE;
-  const targetCellTop = player.trailHead.toY * CELL_SIZE;
-  const playerWorldX = getWorldPosition(player.renderX ?? player.x);
-  const playerWorldY = getWorldPosition(player.renderY ?? player.y);
-  const fromWorldX = getWorldPosition(player.trailHead.fromX);
-  const fromWorldY = getWorldPosition(player.trailHead.fromY);
-  const trailBrightPhase = Math.floor(renderer.scene.time.now / 180) % 2 === 0;
+    const targetCellLeft = player.trailHead.toX * CELL_SIZE;
+    const targetCellTop = player.trailHead.toY * CELL_SIZE;
+    const playerWorldX = getWorldPosition(player.renderX ?? player.x);
+    const playerWorldY = getWorldPosition(player.renderY ?? player.y);
+    const fromWorldX = getWorldPosition(player.trailHead.fromX);
+    const fromWorldY = getWorldPosition(player.trailHead.fromY);
+    const trailBrightPhase = Math.floor(renderer.scene.time.now / 180) % 2 === 0;
 
-  trailHeadGraphics.fillStyle(RETRO_COLORS.hiddenBase, 1);
-  trailHeadGraphics.fillRect(targetCellLeft, targetCellTop, CELL_SIZE, CELL_SIZE);
+    trailHeadGraphics.fillStyle(RETRO_COLORS.hiddenBase, 1);
+    trailHeadGraphics.fillRect(targetCellLeft, targetCellTop, CELL_SIZE, CELL_SIZE);
 
-  drawPartialTrailSegment(
-    trailHeadGraphics,
-    fromWorldX,
-    fromWorldY,
-    playerWorldX,
-    playerWorldY,
-    trailBrightPhase,
-  );
+    drawPartialTrailSegment(
+      trailHeadGraphics,
+      fromWorldX,
+      fromWorldY,
+      playerWorldX,
+      playerWorldY,
+      trailBrightPhase,
+    );
+  });
 }
 
 function drawBoundaryBands(graphics, boardWidth, boardHeight) {
@@ -151,7 +176,10 @@ function drawBoundaryBands(graphics, boardWidth, boardHeight) {
 }
 
 function hideDynamicEntities(renderer) {
+  renderer.trailGraphics.clear();
   renderer.trailHeadGraphics.clear();
+  renderer.hasVisibleTrailLayer = false;
+  renderer.lastTrailBrightPhase = null;
   renderer.playerSprite.setVisible(false);
   renderer.enemySprites.forEach((sprite) => {
     sprite.setVisible(false);
@@ -159,47 +187,85 @@ function hideDynamicEntities(renderer) {
 }
 
 function updateEnemySprites(renderer, enemies) {
-  const activeIds = new Set();
+  measurePerf(renderer.perfTracker, 'updateEnemySprites', () => {
+    const activeIds = new Set();
 
-  enemies.forEach((enemy) => {
-    activeIds.add(enemy.id);
+    enemies.forEach((enemy) => {
+      activeIds.add(enemy.id);
 
-    let sprite = renderer.enemySprites.get(enemy.id);
-    if (!sprite) {
-      sprite = renderer.scene.add
-        .image(0, 0, ENTITY_TEXTURE_BY_KIND[enemy.kind] ?? RETRO_TEXTURE_KEYS.ferret)
-        .setDepth(2)
-        .setDisplaySize(ENTITY_DISPLAY_SIZE, ENTITY_DISPLAY_SIZE);
-      renderer.enemySprites.set(enemy.id, sprite);
-    }
+      let sprite = renderer.enemySprites.get(enemy.id);
+      if (!sprite) {
+        sprite = renderer.scene.add
+          .image(0, 0, ENTITY_TEXTURE_BY_KIND[enemy.kind] ?? RETRO_TEXTURE_KEYS.ferret)
+          .setDepth(2)
+          .setDisplaySize(ENTITY_DISPLAY_SIZE, ENTITY_DISPLAY_SIZE);
+        renderer.enemySprites.set(enemy.id, sprite);
+      }
 
-    sprite.setVisible(true);
-    applyEnemyFacing(sprite, enemy.currentDirection);
-    sprite.setPosition(getWorldPosition(enemy.renderX ?? enemy.x), getWorldPosition(enemy.renderY ?? enemy.y));
-  });
+      sprite.setVisible(true);
+      applyEnemyFacing(sprite, enemy.currentDirection);
+      sprite.setPosition(
+        getWorldPosition(enemy.renderX ?? enemy.x),
+        getWorldPosition(enemy.renderY ?? enemy.y),
+      );
+    });
 
-  renderer.enemySprites.forEach((sprite, id) => {
-    if (activeIds.has(id)) {
-      return;
-    }
+    renderer.enemySprites.forEach((sprite, id) => {
+      if (activeIds.has(id)) {
+        return;
+      }
 
-    sprite.setVisible(false);
+      sprite.setVisible(false);
+    });
   });
 }
 
 function updatePlayerSprite(renderer, player) {
-  renderer.playerFacing = resolvePlayerFacing(renderer.playerFacing, player.currentDirection);
-  renderer.playerSprite.setVisible(true);
-  renderer.playerSprite.setFlipX(renderer.playerFacing === 'left');
-  renderer.playerSprite.setPosition(
-    getWorldPosition(player.renderX ?? player.x),
-    getWorldPosition(player.renderY ?? player.y),
-  );
+  measurePerf(renderer.perfTracker, 'updatePlayerSprite', () => {
+    renderer.playerFacing = resolvePlayerFacing(renderer.playerFacing, player.currentDirection);
+    renderer.playerSprite.setVisible(true);
+    renderer.playerSprite.setFlipX(renderer.playerFacing === 'left');
+    renderer.playerSprite.setPosition(
+      getWorldPosition(player.renderX ?? player.x),
+      getWorldPosition(player.renderY ?? player.y),
+    );
+  });
 }
 
 function drawBoardBorder(graphics, boardWidth, boardHeight) {
   graphics.lineStyle(3, RETRO_COLORS.boundaryGlow, 0.58);
   graphics.strokeRect(1.5, 1.5, boardWidth - 3, boardHeight - 3);
+}
+
+function renderTrailLayer(renderer, playfield, player, forceRedraw = false) {
+  const hasTrail = Boolean(player?.isTrailActive) && player.trailCells.length > 0;
+  const trailBrightPhase = Math.floor(renderer.scene.time.now / 180) % 2 === 0;
+  const shouldRedraw =
+    forceRedraw ||
+    renderer.lastTrailBrightPhase !== trailBrightPhase ||
+    renderer.hasVisibleTrailLayer !== hasTrail;
+
+  if (!shouldRedraw) {
+    return;
+  }
+
+  measurePerf(renderer.perfTracker, 'renderBoardTrail', () => {
+    renderer.trailGraphics.clear();
+
+    if (hasTrail) {
+      drawStateRuns(
+        renderer.trailGraphics,
+        playfield,
+        CELL_STATES.ACTIVE_TRAIL,
+        (graphics, x, y, width, height) => {
+          drawTrailRun(graphics, x, y, width, height, trailBrightPhase);
+        },
+      );
+    }
+  });
+
+  renderer.hasVisibleTrailLayer = hasTrail;
+  renderer.lastTrailBrightPhase = trailBrightPhase;
 }
 
 function getWorldPosition(gridCoordinate) {

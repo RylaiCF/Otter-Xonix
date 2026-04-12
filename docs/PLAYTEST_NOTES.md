@@ -23,6 +23,34 @@
 - Action: keep future playtests focused on feel/balance tuning rather than architecture changes.
 - Action: preserve the current managed preview flow for Codex Desktop smoke checks.
 
+## Performance Baseline Checklist
+
+- Date: 2026-04-12
+- Build: next gameplay verification pass with dev-only perf instrumentation
+- Focus: capture a reproducible gameplay baseline for micro-stutters before choosing an optimization patch
+- Console access: inspect `window.__otterXonixPerf` or call `window.__otterXonixPerf.printSummary()`
+
+### Scenarios To Capture
+
+- Scenario: idle on level start for 10 seconds
+- Scenario: move along the safe boundary for 10 seconds
+- Scenario: extend an active trail through hidden territory for 10 seconds
+- Scenario: complete several small captures back to back
+- Scenario: run a late level with the highest enemy count available
+
+### Metrics To Record
+
+- Metric: `frame.avg`, `frame.p95`, and `frame.max`
+- Metric: `simulation.avg`, `simulation.p95`, and `simulation.max`
+- Metric: `renderBoard.avg`, `renderBoard.p95`, and `renderBoard.max`
+- Metric: `steps.last`, `steps.max`, and `stepsCappedCount`
+- Metric: `boardRedrawsLastSecond`
+- Metric: `enemyCount`, `trailLength`, and `levelIndex` at the time of the sample
+
+### Decision Goal
+
+- Goal: identify whether the next optimization should target full-board redraw, dynamic overlay work, or burst simulation catch-up.
+
 ## Template
 
 ### Session
