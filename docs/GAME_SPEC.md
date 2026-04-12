@@ -29,7 +29,7 @@ This repository is in the final stabilization milestone. The current build inclu
 - a grid-based playfield model
 - a fixed 2-cell safe boundary start position
 - keyboard movement with Arrow keys and WASD
-- one key press keeps movement active until redirected or blocked
+- one key press keeps movement active until redirected, blocked, or stopped by a completed capture
 - visually smoothed otter, ferret, and chicken movement layered over the same fixed-step grid logic
 - a capped fixed-step simulation loop that reduces visible burst catch-up after short frame drops
 - active trail creation while moving from safe territory into hidden territory
@@ -41,7 +41,7 @@ This repository is in the final stabilization milestone. The current build inclu
 - config-driven ferret and chicken counts with mild speed scaling across levels
 - strictly diagonal ferret routing through hidden and active-trail cells
 - strictly diagonal chicken routing through revealed cells and the safe boundary
-- enemy respawns after life loss relocate to the nearest legal territory for each enemy type when the original spawn point has been captured
+- chickens can still reset to the nearest legal revealed territory after life loss when needed, while ferrets keep their current position and direction
 - a shared-life run state with level-to-level carryover, bonus lives up to 5, and automatic level transitions
 - a compact gameplay HUD above the playfield that shows only life icons and the current level
 - a brief level-complete pause that fully reveals the current image and hides gameplay characters before the automatic transition

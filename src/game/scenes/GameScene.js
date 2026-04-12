@@ -13,6 +13,7 @@ import {
 import { createHudRenderer, hideHud, renderHud } from '../hudRenderer.js';
 import { updateMotion } from '../motion.js';
 import {
+  ENEMY_KINDS,
   createEnemyRoster,
   findEnemyCollisions,
   getFerretPreservationSeeds,
@@ -260,7 +261,7 @@ export class GameScene extends Phaser.Scene {
     };
   }
 
-  resolveClosedTrail(closedTrailCells) {
+  resolveClosedTrail(closedTrailCells, captureTimeMs = this.simulationTimeMs) {
     const captureResult = resolveTerritoryCapture(
       this.playfield,
       closedTrailCells,
@@ -272,6 +273,7 @@ export class GameScene extends Phaser.Scene {
 
     setCellsState(this.playfield, captureResult.revealedCells, CELL_STATES.REVEALED);
     resetPlayerTrail(this.player);
+    this.stopPlayerMotion(captureTimeMs);
 
     this.revealStats = captureResult.revealStats;
     this.lastCaptureSummary = {
@@ -287,7 +289,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     if (captureResult.levelComplete) {
-      const freezeTimeMs = this.time.now;
+      const freezeTimeMs = captureTimeMs;
       const fullyRevealedCells = getRevealableCells(this.playfield);
 
       setCellsState(this.playfield, fullyRevealedCells, CELL_STATES.REVEALED);
@@ -295,7 +297,6 @@ export class GameScene extends Phaser.Scene {
       this.lastCaptureSummary.revealedCells = this.revealStats.revealedCells;
 
       this.levelComplete = true;
-      this.stopPlayerMotion(freezeTimeMs);
       this.snapAllEntityMotion(freezeTimeMs);
       playSoundCue(this.game, 'levelComplete');
       this.scheduleLevelTransition();
@@ -309,7 +310,9 @@ export class GameScene extends Phaser.Scene {
 
     this.lives -= 1;
     clearPlayerTrail(this.playfield, this.player);
-    resetEnemies(this.enemies, this.playfield, resetTimeMs);
+    resetEnemies(this.enemies, this.playfield, resetTimeMs, {
+      filter: (enemy) => enemy.kind === ENEMY_KINDS.CHICKEN,
+    });
     this.player.x = PLAYER_START.x;
     this.player.y = PLAYER_START.y;
     this.resetSimulationClock(resetTimeMs);
@@ -547,7 +550,10 @@ export class GameScene extends Phaser.Scene {
     }
 
     if (playerStepResult.trailClosed) {
-      this.resolveClosedTrail(playerStepResult.closedTrailCells);
+      this.resolveClosedTrail(
+        playerStepResult.closedTrailCells,
+        simulationTimeMs - this.playerStepAccumulatorMs,
+      );
     }
 
     if (this.levelComplete) {

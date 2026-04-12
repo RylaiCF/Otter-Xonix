@@ -59,7 +59,7 @@ The current build keeps the grid-first architecture and layers presentation, aud
 - Enemy speed tuning is handled through per-enemy time accumulators and move intervals, preserving grid rules while keeping the visual cadence more even.
 - Visual movement uses time-based motion segments from the last logical position to the current target cell so otters, ferrets, and chickens glide without changing collision or capture rules.
 - Player movement reports closed trails, self-collision failures, and ignored immediate reverse-inputs without owning flood-fill resolution.
-- Enemy routing stays in its own module, builds a roster from centralized level config, uses diagonal-only pathing with no corner cutting for both ferrets and chickens, and relocates life-loss respawns to the nearest legal territory when captured space invalidates a preset spawn cell.
+- Enemy routing stays in its own module, builds a roster from centralized level config, uses diagonal-only pathing with no corner cutting for both ferrets and chickens, keeps ferrets fixed in place across life loss, and only relocates chicken resets to the nearest legal territory when captured space invalidates a preset spawn cell.
 - Territory capture remains a pure hidden-component analysis, accepts conservative ferret anchor cells from current and previous enemy positions, and suppresses hidden-area fill when ferret ownership cannot be mapped safely.
 - Run state now carries cumulative elapsed time alongside current level selection and lives.
 - Audio cues are synthesized at runtime through a small shared manager so menu and gameplay scenes can trigger feedback without asset-loading complexity.

@@ -58,10 +58,22 @@ export function createEnemyRoster(levelConfig) {
   return [...ferrets, ...chickens];
 }
 
-export function resetEnemies(enemies, playfield, motionTimeMs = 0) {
+export function resetEnemies(enemies, playfield, motionTimeMs = 0, options = {}) {
+  const shouldResetEnemy =
+    typeof options.filter === 'function' ? options.filter : () => true;
   const occupiedCellIds = new Set();
 
   enemies.forEach((enemy) => {
+    if (!shouldResetEnemy(enemy)) {
+      occupiedCellIds.add(createCellId(enemy.x, enemy.y));
+    }
+  });
+
+  enemies.forEach((enemy) => {
+    if (!shouldResetEnemy(enemy)) {
+      return;
+    }
+
     const resetState = resolveEnemyResetState(enemy, playfield, occupiedCellIds);
 
     enemy.x = resetState.x;
