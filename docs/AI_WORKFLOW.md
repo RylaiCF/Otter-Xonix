@@ -12,6 +12,8 @@ Use AI assistance to accelerate implementation while keeping the project coheren
 - Do not add dependencies unless they are clearly justified
 - Keep the fixed desktop shell and project constraints intact unless the task changes them
 - For Codex Desktop smoke checks, prefer the managed preview actions referenced by `.codex/environments/environment.toml` instead of raw `npm run dev`
+- Run browser automation through `npm run smoke:browser` or `node audio-smoke.mjs` so smoke checks stay independent from transient `npx` package resolution
+- If a browser is not discoverable through the default launch commands on a developer machine, set `OTTER_XONIX_BROWSER` explicitly instead of hardcoding machine-specific paths in the repo
 
 ## Documentation Hygiene
 
@@ -20,6 +22,7 @@ Use AI assistance to accelerate implementation while keeping the project coheren
 - Update `docs/GAME_SPEC.md` when game rules or scope change
 - Capture future testing outcomes in `docs/PLAYTEST_NOTES.md`
 - Keep Codex-specific run and cleanup instructions aligned with `.codex/environments/environment.toml`, `scripts/codex-managed-preview.mjs`, and the managed preview PID/log files
+- Keep the CDP-based smoke runner aligned with `scripts/browser-smoke.mjs` and the preview URL it targets
 
 ## Suggested Session Flow
 

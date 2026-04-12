@@ -37,6 +37,7 @@ Codex Desktop uses a managed `vite preview` flow for smoke checks so sessions av
 
 - Standard local development still uses `npm run dev`, `npm run build`, and `npm run preview`
 - Codex Desktop `Run` uses `.codex/environments/environment.toml` to launch `node scripts/codex-managed-preview.mjs start`
+- Browser smoke checks run through `node scripts/browser-smoke.mjs` or `npm run smoke:browser`, using Chromium's CDP instead of a transient `npx` Playwright install and relying on portable browser launch commands plus an optional `OTTER_XONIX_BROWSER` override
 - The managed preview flow tracks `.codex-preview.pid`, `.codex-preview.out.log`, and `.codex-preview.err.log`
 - Cleanup is limited to PID and log files created by that managed Codex flow
 
