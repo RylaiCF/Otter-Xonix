@@ -13,6 +13,12 @@ import {
   ensureRetroTextures,
 } from '../retroStyle.js';
 import { hideHud } from '../hudRenderer.js';
+import {
+  completeInitialLoadingOverlay,
+  hideInitialLoadingOverlay,
+  setInitialLoadingMessage,
+  updateInitialLoadingProgress,
+} from '../initialLoadingOverlay.js';
 import { formatRunTime } from '../runTimer.js';
 
 export class BootScene extends Phaser.Scene {
@@ -24,6 +30,15 @@ export class BootScene extends Phaser.Scene {
   }
 
   preload() {
+    setInitialLoadingMessage('LOADING MAIN SCREEN...');
+    updateInitialLoadingProgress(0);
+
+    this.load.on('progress', handleBootProgress);
+    this.load.once('complete', handleBootComplete);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.load.off('progress', handleBootProgress);
+    });
+
     LEVELS.forEach((level) => {
       if (this.textures.exists(level.backgroundKey)) {
         return;
@@ -169,6 +184,7 @@ export class BootScene extends Phaser.Scene {
     this.updateSoundStatusText();
     this.playMenuEntryCue(data);
     this.registerStartInput();
+    hideInitialLoadingOverlay();
   }
 
   registerStartInput() {
@@ -287,6 +303,14 @@ function preloadEntitySprite(scene, textureKey, assetPath) {
   }
 
   scene.load.image(textureKey, assetPath);
+}
+
+function handleBootProgress(progress) {
+  updateInitialLoadingProgress(progress);
+}
+
+function handleBootComplete() {
+  completeInitialLoadingOverlay();
 }
 
 function formatPercent(percent) {

@@ -1,5 +1,6 @@
 import './style.css';
 import { createGame } from './game/createGame.js';
+import { initializeInitialLoadingOverlay } from './game/initialLoadingOverlay.js';
 
 const app = document.querySelector('#app');
 
@@ -35,10 +36,32 @@ app.innerHTML = `
           class="game-frame__viewport"
           role="application"
           aria-label="Otter Xonix game viewport"
-        ></div>
+        >
+          <div
+            class="game-frame__loading"
+            id="game-loading-overlay"
+            role="status"
+            aria-live="polite"
+            aria-label="Loading main screen"
+          >
+            <div class="game-frame__loading-panel">
+              <p class="game-frame__loading-kicker">Booting river field</p>
+              <p class="game-frame__loading-label" id="game-loading-label">LOADING MAIN SCREEN...</p>
+              <div class="game-frame__loading-bar" aria-hidden="true">
+                <div
+                  class="game-frame__loading-bar-fill"
+                  id="game-loading-progress-bar"
+                  style="width: 0%;"
+                ></div>
+              </div>
+              <p class="game-frame__loading-percent" id="game-loading-progress-text">0%</p>
+            </div>
+          </div>
+        </div>
       </div>
     </main>
   </div>
 `;
 
+initializeInitialLoadingOverlay();
 createGame('game-container');
