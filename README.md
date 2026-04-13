@@ -1,5 +1,7 @@
 # Otter Xonix
 
+> Live demo: [otter-xonix.rylaitt.workers.dev](https://otter-xonix.rylaitt.workers.dev/)
+
 Otter Xonix is a desktop-only browser game project inspired by Xonix and Qix. This repository currently contains a Vite-powered vanilla JavaScript app, Phaser 3 wired into a fixed `1024x768` game shell, an active territory-capture gameplay foundation, and the project documentation needed to guide future implementation.
 
 ## Current Status
