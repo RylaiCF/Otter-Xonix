@@ -7,6 +7,7 @@
     "dev": "vite",
     "test": "node --test --test-isolation=none",
     "build": "vite build",
+    "deploy:cloudflare": "npm run build && npx wrangler deploy",
     "preview": "vite preview",
     "smoke:browser": "node scripts/browser-smoke.mjs"
   },

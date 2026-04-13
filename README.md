@@ -32,6 +32,7 @@ Otter Xonix is a desktop-only browser game project inspired by Xonix and Qix. Th
 - `npm run dev` starts the local development server
 - `npm test` runs the lightweight Node test suite for pure gameplay modules
 - `npm run build` creates a production build in `dist/`
+- `npm run deploy:cloudflare` builds the app and deploys the static `dist/` output through Cloudflare Workers Static Assets
 - `npm run preview` serves the production build locally
 - `npm run smoke:browser` runs the browser smoke check against the managed preview URL without `npx` or Playwright
 
