@@ -15,6 +15,7 @@ import {
 import { sleep } from './shared.mjs';
 
 const PREVIEW_URL = process.env.OTTER_XONIX_SMOKE_URL ?? 'http://127.0.0.1:4173/';
+const DEBUG_PREVIEW_URL = appendDebugQueryParam(PREVIEW_URL);
 
 function assert(condition, message) {
   if (!condition) {
@@ -31,7 +32,7 @@ export async function runBrowserSmokeCheck() {
   try {
     client = await connectCdp(browserSession.browserWsUrl);
 
-    const sessionId = await createPageSession(client, PREVIEW_URL);
+    const sessionId = await createPageSession(client, DEBUG_PREVIEW_URL);
 
     await waitForTruthyExpression(
       client,
@@ -45,7 +46,7 @@ export async function runBrowserSmokeCheck() {
     await waitForTruthyExpression(
       client,
       sessionId,
-      "window.__otterXonixScene?.scene?.key === 'GameScene'",
+      "window.__otterXonixDebug?.sceneKey === 'GameScene'",
       'GameScene did not become active after pressing Enter.'
     );
     await sleep(250);
@@ -68,8 +69,8 @@ async function verifyPlayerFacing(client, sessionId) {
     client,
     sessionId,
     `(() => ({
-      currentDirection: window.__otterXonixScene.player.currentDirection,
-      flipX: window.__otterXonixScene.renderer.playerSprite.flipX,
+      currentDirection: window.__otterXonixDebug.player.currentDirection,
+      flipX: window.__otterXonixDebug.player.spriteFlipX,
     }))()`
   );
 
@@ -79,13 +80,13 @@ async function verifyPlayerFacing(client, sessionId) {
   await waitForTruthyExpression(
     client,
     sessionId,
-    "window.__otterXonixScene.player.currentDirection === 'left'",
+    "window.__otterXonixDebug?.player?.currentDirection === 'left'",
     'Player never switched to the left direction.'
   );
   await waitForTruthyExpression(
     client,
     sessionId,
-    'window.__otterXonixScene.renderer.playerSprite.flipX === true',
+    'window.__otterXonixDebug?.player?.spriteFlipX === true',
     'Player sprite did not flip left.'
   );
 
@@ -93,14 +94,14 @@ async function verifyPlayerFacing(client, sessionId) {
   await waitForTruthyExpression(
     client,
     sessionId,
-    "window.__otterXonixScene.player.currentDirection === 'up'",
+    "window.__otterXonixDebug?.player?.currentDirection === 'up'",
     'Player never switched to the up direction.'
   );
 
   const verticalFacing = await evaluateExpression(
     client,
     sessionId,
-    'window.__otterXonixScene.renderer.playerSprite.flipX'
+    'window.__otterXonixDebug?.player?.spriteFlipX'
   );
 
   assert(
@@ -112,13 +113,13 @@ async function verifyPlayerFacing(client, sessionId) {
   await waitForTruthyExpression(
     client,
     sessionId,
-    "window.__otterXonixScene.player.currentDirection === 'right'",
+    "window.__otterXonixDebug?.player?.currentDirection === 'right'",
     'Player never switched to the right direction.'
   );
   await waitForTruthyExpression(
     client,
     sessionId,
-    'window.__otterXonixScene.renderer.playerSprite.flipX === false',
+    'window.__otterXonixDebug?.player?.spriteFlipX === false',
     'Player sprite did not flip right.'
   );
 }
@@ -127,34 +128,36 @@ async function verifyEnemyFacing(client, sessionId) {
   const enemyFacingChecks = await evaluateExpression(
     client,
     sessionId,
-    `(() => {
-      const scene = window.__otterXonixScene;
-
-      return scene.enemies.map((enemy) => {
-        const sprite = scene.renderer.enemySprites.get(enemy.id);
-
-        return {
-          id: enemy.id,
-          direction: enemy.currentDirection,
-          flipX: sprite?.flipX ?? null,
-        };
-      });
-    })()`
+    'window.__otterXonixDebug?.enemies ?? []'
   );
 
   assert(enemyFacingChecks.length > 0, 'Expected enemy sprites to exist.');
 
   for (const enemy of enemyFacingChecks) {
-    if (!enemy.direction) {
+    if (!enemy.currentDirection) {
       continue;
     }
 
-    if (enemy.direction.endsWith('Left')) {
-      assert(enemy.flipX === true, `Enemy ${enemy.id} should face left for ${enemy.direction}.`);
+    if (enemy.currentDirection.endsWith('Left')) {
+      assert(
+        enemy.spriteFlipX === true,
+        `Enemy ${enemy.id} should face left for ${enemy.currentDirection}.`
+      );
     }
 
-    if (enemy.direction.endsWith('Right')) {
-      assert(enemy.flipX === false, `Enemy ${enemy.id} should face right for ${enemy.direction}.`);
+    if (enemy.currentDirection.endsWith('Right')) {
+      assert(
+        enemy.spriteFlipX === false,
+        `Enemy ${enemy.id} should face right for ${enemy.currentDirection}.`
+      );
     }
   }
+}
+
+function appendDebugQueryParam(url) {
+  const parsedUrl = new URL(url);
+
+  parsedUrl.searchParams.set('otter-debug', '1');
+
+  return parsedUrl.toString();
 }

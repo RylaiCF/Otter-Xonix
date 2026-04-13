@@ -158,19 +158,160 @@ async function waitForPortToClear(port, host, attempts, delayMs) {
   return isPortFree(port, host);
 }
 
+async function findRecoverableManagedPreviewPid() {
+  if (await isPortFree(previewPort, previewHost)) {
+    return null;
+  }
+
+  const previewResponse = await inspectPreview(previewUrl);
+
+  if (!isOtterPreviewResponse(previewResponse)) {
+    return null;
+  }
+
+  return findListeningPid(previewPort, previewHost);
+}
+
+async function findListeningPid(port, host) {
+  if (os.platform() === 'win32') {
+    return findWindowsListeningPid(port, host);
+  }
+
+  return findUnixListeningPid(port);
+}
+
+async function findWindowsListeningPid(port, host) {
+  let result;
+
+  try {
+    result = await spawnCommand('netstat', ['-ano', '-p', 'tcp']);
+  } catch {
+    return null;
+  }
+
+  if (result.code !== 0) {
+    return null;
+  }
+
+  const localAddressCandidates = new Set([
+    `${host}:${port}`,
+    `127.0.0.1:${port}`,
+    `0.0.0.0:${port}`,
+    `[::1]:${port}`,
+    `[::]:${port}`,
+    `:::${port}`,
+  ]);
+
+  const lines = result.stdout.split(/\r?\n/);
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+
+    if (!line.startsWith('TCP')) {
+      continue;
+    }
+
+    const columns = line.split(/\s+/);
+
+    if (columns.length < 5) {
+      continue;
+    }
+
+    const localAddress = columns[1];
+    const state = columns[3];
+    const pid = Number(columns[4]);
+
+    if (state !== 'LISTENING') {
+      continue;
+    }
+
+    if (!localAddressCandidates.has(localAddress) && !localAddress.endsWith(`:${port}`)) {
+      continue;
+    }
+
+    if (!Number.isInteger(pid) || pid <= 0) {
+      continue;
+    }
+
+    return pid;
+  }
+
+  return null;
+}
+
+async function findUnixListeningPid(port) {
+  try {
+    const result = await spawnCommand('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-t']);
+
+    if (result.code !== 0) {
+      return null;
+    }
+
+    const pid = Number(
+      result.stdout
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .find(Boolean)
+    );
+
+    return Number.isInteger(pid) && pid > 0 ? pid : null;
+  } catch {
+    return null;
+  }
+}
+
 function probePreview(url) {
+  return inspectPreview(url).then((result) => result.ok);
+}
+
+function inspectPreview(url) {
   return new Promise((resolve) => {
+    let settled = false;
     const request = http.get(url, (response) => {
-      response.resume();
-      resolve(response.statusCode === 200);
+      let body = '';
+
+      response.setEncoding('utf8');
+      response.on('data', (chunk) => {
+        if (body.length < 16384) {
+          body += chunk;
+        }
+      });
+      response.on('end', () => {
+        if (settled) {
+          return;
+        }
+
+        settled = true;
+        resolve({
+          body,
+          ok: response.statusCode === 200,
+        });
+      });
     });
 
-    request.on('error', () => resolve(false));
+    request.on('error', () => {
+      if (settled) {
+        return;
+      }
+
+      settled = true;
+      resolve({ body: '', ok: false });
+    });
     request.setTimeout(1000, () => {
       request.destroy();
-      resolve(false);
+
+      if (settled) {
+        return;
+      }
+
+      settled = true;
+      resolve({ body: '', ok: false });
     });
   });
+}
+
+function isOtterPreviewResponse(previewResponse) {
+  return previewResponse.ok && /<title>\s*Otter Xonix\s*<\/title>/i.test(previewResponse.body);
 }
 
 function startDetachedPreview() {
@@ -225,6 +366,21 @@ async function startCommand() {
   }
 
   if (!(await isPortFree(previewPort, previewHost))) {
+    const previewResponse = await inspectPreview(previewUrl);
+
+    if (isOtterPreviewResponse(previewResponse)) {
+      const adoptedPid = await findRecoverableManagedPreviewPid();
+
+      if (adoptedPid !== null && processExists(adoptedPid)) {
+        fs.writeFileSync(pidFile, String(adoptedPid));
+        console.log(`Managed preview already running at ${previewUrl} (adopted PID ${adoptedPid}).`);
+        return;
+      }
+
+      console.log(`Managed preview already running at ${previewUrl} (PID adoption unavailable in this environment).`);
+      return;
+    }
+
     throw new Error(`Managed preview could not start because port ${previewPort} is already in use by another process.`);
   }
 
@@ -265,10 +421,19 @@ async function startCommand() {
 }
 
 async function stopCommand() {
-  const managedPid = readManagedPreviewPid();
+  const managedPid = readManagedPreviewPid() ?? (await findRecoverableManagedPreviewPid());
   if (managedPid !== null) {
     await stopManagedPreviewProcess(managedPid);
     await waitForProcessExit(managedPid, 20, 250);
+    clearManagedPreviewFiles();
+    console.log('Managed preview stopped.');
+    return;
+  }
+
+  const previewResponse = await inspectPreview(previewUrl);
+
+  if (isOtterPreviewResponse(previewResponse)) {
+    throw new Error(`Managed preview is running at ${previewUrl}, but this environment could not recover its PID for a safe stop.`);
   }
 
   clearManagedPreviewFiles();

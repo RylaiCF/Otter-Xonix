@@ -1,15 +1,21 @@
 import { isSoundEnabled } from '../audioManager.js';
+import {
+  DEBUG_WINDOW_KEYS,
+  clearDebugWindowValue,
+  isDebugSurfaceEnabled,
+  setDebugWindowValue,
+} from '../debugSurface.js';
 import { getTotalLevelCount } from '../levels.js';
 import { resolveRequestedDirection } from '../player.js';
 import { getCellState } from '../playfield.js';
 
 export function updateGameSceneDebugSnapshot(scene) {
-  if (typeof window === 'undefined') {
+  if (!isDebugSurfaceEnabled()) {
+    cleanupGameSceneDebugSnapshot();
     return;
   }
 
-  window.__otterXonixScene = scene;
-  window.__otterXonixDebug = {
+  setDebugWindowValue(DEBUG_WINDOW_KEYS.gameScene, {
     captureTargetPercent: scene.captureTargetPercent,
     enemies: scene.enemies.map((enemy) => ({
       cellState: getCellState(scene.playfield, enemy.x, enemy.y),
@@ -18,11 +24,13 @@ export function updateGameSceneDebugSnapshot(scene) {
       renderX: enemy.renderX,
       renderY: enemy.renderY,
       speed: enemy.speed,
+      spriteFlipX: scene.renderer.enemySprites.get(enemy.id)?.flipX ?? null,
       x: enemy.x,
       y: enemy.y,
       currentDirection: enemy.currentDirection,
     })),
     gameOver: scene.gameOver,
+    sceneKey: scene.scene.key,
     level: {
       id: scene.activeLevel.id,
       index: scene.activeLevel.index,
@@ -46,6 +54,7 @@ export function updateGameSceneDebugSnapshot(scene) {
       renderX: scene.player.renderX,
       renderY: scene.player.renderY,
       currentDirection: scene.player.currentDirection,
+      spriteFlipX: scene.renderer.playerSprite.flipX,
       isTrailActive: scene.player.isTrailActive,
       trailLength: scene.player.trailCells.length,
     },
@@ -57,5 +66,9 @@ export function updateGameSceneDebugSnapshot(scene) {
       requestedDirection: resolveRequestedDirection(scene.inputState),
     },
     cellState: getCellState(scene.playfield, scene.player.x, scene.player.y),
-  };
+  });
+}
+
+export function cleanupGameSceneDebugSnapshot() {
+  clearDebugWindowValue(DEBUG_WINDOW_KEYS.gameScene);
 }

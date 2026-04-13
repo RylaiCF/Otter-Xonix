@@ -40,10 +40,12 @@ Codex Desktop uses a managed `vite preview` flow for smoke checks so sessions av
 ## Local Tooling Flow
 
 - Standard local development still uses `npm run dev`, `npm run build`, and `npm run preview`
+- Lightweight gameplay regression checks run through `npm test` using Node's built-in test runner
 - Codex Desktop `Run` uses `.codex/environments/environment.toml` to launch `node scripts/codex-managed-preview.mjs start`
 - Browser smoke checks run through `node scripts/browser-smoke.mjs` or `npm run smoke:browser`, while `scripts/browser-smoke/` holds the launch and CDP helpers used by that end-to-end scenario
 - The smoke runner uses Chromium's CDP instead of a transient `npx` Playwright install, checks common Windows browser install paths first, falls back to `OTTER_XONIX_BROWSER` when needed, and supports attach-mode through `OTTER_XONIX_CDP_PORT` or `OTTER_XONIX_CDP_WS_URL` when browser launch must happen outside the Node process
 - The managed preview flow tracks `.codex-preview.pid`, `.codex-preview.out.log`, and `.codex-preview.err.log`
+- The managed preview runner can re-adopt an already serving Otter Xonix preview on the managed port when the PID file is missing
 - Cleanup is limited to PID and log files created by that managed Codex flow
 
 ## Intended Growth Path

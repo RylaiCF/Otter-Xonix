@@ -49,7 +49,10 @@ import {
 import { RETRO_COLORS, ensureRetroTextures } from '../retroStyle.js';
 import { resolveTerritoryCapture } from '../territoryCapture.js';
 import { createLevelBackground, destroyLevelBackground } from './gameSceneBackground.js';
-import { updateGameSceneDebugSnapshot } from './gameSceneDebug.js';
+import {
+  cleanupGameSceneDebugSnapshot,
+  updateGameSceneDebugSnapshot,
+} from './gameSceneDebug.js';
 import {
   resolveDeathReason,
   scheduleGameOverReturn,
@@ -248,6 +251,7 @@ export class GameScene extends Phaser.Scene {
       clearInputState(this.inputState);
       hideHud(this.hud);
       this.clearPendingTransition();
+      cleanupGameSceneDebugSnapshot();
       this.perfTracker?.detach();
       this.perfTracker = null;
     });
@@ -379,6 +383,7 @@ export class GameScene extends Phaser.Scene {
         levelComplete: this.levelComplete,
       });
     });
+    updateGameSceneDebugSnapshot(this);
   }
 
   refreshHudView() {

@@ -12,6 +12,12 @@ import {
   drawPanelFrame,
   ensureRetroTextures,
 } from '../retroStyle.js';
+import {
+  DEBUG_WINDOW_KEYS,
+  clearDebugWindowValue,
+  isDebugSurfaceEnabled,
+  setDebugWindowValue,
+} from '../debugSurface.js';
 import { hideHud } from '../hudRenderer.js';
 import {
   completeInitialLoadingOverlay,
@@ -61,7 +67,7 @@ export class BootScene extends Phaser.Scene {
 
     ensureRetroTextures(this);
     hideHud();
-    updateMenuDebugSnapshot(data);
+    updateMenuDebugSnapshot(this, data);
     this.cameras.main.setBackgroundColor(RETRO_COLORS.background);
 
     drawMenuBackground(this, graphics, accent, width, height);
@@ -229,6 +235,7 @@ export class BootScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.input.keyboard.off('keydown', this.startHandler);
       this.isStarting = false;
+      cleanupMenuDebugSnapshot();
     });
   }
 
@@ -381,19 +388,24 @@ function buildMenuContent(data, totalLevels) {
   };
 }
 
-function updateMenuDebugSnapshot(data) {
-  if (typeof window === 'undefined') {
+function updateMenuDebugSnapshot(scene, data) {
+  if (!isDebugSurfaceEnabled()) {
+    cleanupMenuDebugSnapshot();
     return;
   }
 
-  window.__otterXonixMenuState = {
+  setDebugWindowValue(DEBUG_WINDOW_KEYS.menuState, {
     levelNumber: data.levelNumber ?? null,
     livesRemaining: data.livesRemaining ?? null,
     mode: data.mode ?? 'menu',
     revealPercent: data.revealPercent ?? null,
-    soundEnabled: window.__otterXonixGame?.registry?.get?.('audioEnabled') ?? true,
+    soundEnabled: scene.game.registry?.get?.('audioEnabled') ?? true,
     totalTimeMs: data.totalTimeMs ?? null,
-  };
+  });
+}
+
+function cleanupMenuDebugSnapshot() {
+  clearDebugWindowValue(DEBUG_WINDOW_KEYS.menuState);
 }
 
 function isHandledMenuKey(code) {

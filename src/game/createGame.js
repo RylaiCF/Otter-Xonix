@@ -10,10 +10,6 @@ export function createGame(parentId) {
 
   gameInstance = new Phaser.Game(createGameConfig(parentId));
 
-  if (typeof window !== 'undefined') {
-    window.__otterXonixGame = gameInstance;
-  }
-
   return gameInstance;
 }
 
