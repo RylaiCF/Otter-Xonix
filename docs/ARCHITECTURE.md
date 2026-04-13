@@ -26,6 +26,10 @@ Codex Desktop uses a managed `vite preview` flow for smoke checks so sessions av
 - `src/game/boardRenderer.js` draws the production board presentation, territory states, entities, and the fully revealed level-complete board state with gameplay characters hidden during the pause
 - `src/game/scenes/BootScene.js` preloads level backgrounds and acts as the temporary main menu, Game Over return flow, and final win flow
 - `src/game/scenes/GameScene.js` composes the playfield, background reveal rendering, enemy rules, run-state progression, HUD snapshots, and transition timing
+- `src/game/scenes/gameSceneBackground.js` owns masked level-background creation and teardown helpers for `GameScene`
+- `src/game/scenes/gameSceneDebug.js` publishes the scene debug snapshot used by manual verification and browser smoke checks
+- `src/game/scenes/gameSceneProgression.js` owns level-complete and Game Over transition payload helpers for `GameScene`
+- `src/game/scenes/gameSceneRuntime.js` centralizes run-timer and simulation-clock helpers for `GameScene`
 
 ## Asset Layout
 
@@ -37,7 +41,8 @@ Codex Desktop uses a managed `vite preview` flow for smoke checks so sessions av
 
 - Standard local development still uses `npm run dev`, `npm run build`, and `npm run preview`
 - Codex Desktop `Run` uses `.codex/environments/environment.toml` to launch `node scripts/codex-managed-preview.mjs start`
-- Browser smoke checks run through `node scripts/browser-smoke.mjs` or `npm run smoke:browser`, using Chromium's CDP instead of a transient `npx` Playwright install and relying on portable browser launch commands plus an optional `OTTER_XONIX_BROWSER` override
+- Browser smoke checks run through `node scripts/browser-smoke.mjs` or `npm run smoke:browser`, while `scripts/browser-smoke/` holds the launch and CDP helpers used by that end-to-end scenario
+- The smoke runner uses Chromium's CDP instead of a transient `npx` Playwright install, checks common Windows browser install paths first, falls back to `OTTER_XONIX_BROWSER` when needed, and supports attach-mode through `OTTER_XONIX_CDP_PORT` or `OTTER_XONIX_CDP_WS_URL` when browser launch must happen outside the Node process
 - The managed preview flow tracks `.codex-preview.pid`, `.codex-preview.out.log`, and `.codex-preview.err.log`
 - Cleanup is limited to PID and log files created by that managed Codex flow
 
@@ -65,6 +70,7 @@ The current build keeps the grid-first architecture and layers presentation, aud
 - Run state now carries cumulative elapsed time alongside current level selection and lives.
 - Audio cues are synthesized at runtime through a small shared manager so menu and gameplay scenes can trigger feedback without asset-loading complexity.
 - `GameScene` remains the single source of HUD snapshot data while `hudRenderer.js` updates the external DOM strip and `boardRenderer.js` stays focused on canvas presentation.
+- `GameScene` delegates background masking, debug snapshot publishing, progression payload building, and timer/clock bookkeeping to small scene-support modules so the main scene class stays focused on orchestration.
 - Temporary win and Game Over flows receive summary payloads from `GameScene` so `BootScene` can show final run time without owning gameplay timing logic, while sharing the same palette and panel language as gameplay.
 - Sound enabled state is stored centrally and survives scene transitions, while cue-level cooldowns reduce noisy retriggering during repeated gameplay events.
 

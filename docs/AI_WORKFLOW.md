@@ -12,8 +12,9 @@ Use AI assistance to accelerate implementation while keeping the project coheren
 - Do not add dependencies unless they are clearly justified
 - Keep the fixed desktop shell and project constraints intact unless the task changes them
 - For Codex Desktop smoke checks, prefer the managed preview actions referenced by `.codex/environments/environment.toml` instead of raw `npm run dev`
-- Run browser automation through `npm run smoke:browser` or `node audio-smoke.mjs` so smoke checks stay independent from transient `npx` package resolution
-- If a browser is not discoverable through the default launch commands on a developer machine, set `OTTER_XONIX_BROWSER` explicitly instead of hardcoding machine-specific paths in the repo
+- Run browser automation through `npm run smoke:browser` or `node scripts/browser-smoke.mjs` so smoke checks stay independent from transient `npx` package resolution
+- If a browser is not discoverable through the default lookup chain on a developer machine, set `OTTER_XONIX_BROWSER` explicitly instead of hardcoding machine-specific paths in the repo
+- If process spawning is restricted in a local environment, start Chromium manually with a remote debugging port and point the smoke runner at it with `OTTER_XONIX_CDP_PORT` or `OTTER_XONIX_CDP_WS_URL`
 
 ## Documentation Hygiene
 

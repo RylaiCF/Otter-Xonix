@@ -92,7 +92,7 @@ Add lightweight sound feedback that reinforces game state and player feedback wi
 - Sound state can be managed cleanly across scene transitions and tuned later without large refactors.
 
 ### 9. Documentation Polish
-**Status:** Planned
+**Status:** Done
 
 Bring the repo docs into a clean handoff state for sustained development and review.
 
@@ -111,10 +111,7 @@ Prepare the project for portfolio presentation with predictable behavior and red
 
 ## Near-Term Sequence
 
-The current recommended order is:
+All currently defined milestones are complete.
 
-1. Complete the scene shell cleanup only as needed to support gameplay work.
-2. Build grid and player movement before any capture or enemy logic.
-3. Finish territory capture before adding full enemy and life-loss behavior.
-4. Continue from the stable HUD-enabled prototype into retro visuals and audio.
-5. Apply doc polish and final stabilization after the main gameplay loop is fully readable.
+1. Add a new milestone here before starting any new gameplay or architecture scope.
+2. Treat future work as maintenance, balancing, or explicitly scoped feature follow-up until a new milestone is defined.

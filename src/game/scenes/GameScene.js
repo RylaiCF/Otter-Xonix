@@ -1,6 +1,5 @@
 import Phaser from 'phaser';
 import {
-  isSoundEnabled,
   playSoundCue,
   resumeAudio,
   toggleSoundEnabled,
@@ -23,10 +22,7 @@ import {
 } from '../enemies.js';
 import {
   getLevelConfig,
-  getNextLevelIndex,
   getTotalLevelCount,
-  LEVEL_COMPLETE_DELAY_MS,
-  MAX_RUN_LIVES,
   normalizeRunState,
 } from '../levels.js';
 import {
@@ -44,20 +40,30 @@ import {
   stepPlayer,
 } from '../player.js';
 import {
-  BOUNDARY_THICKNESS,
-  CELL_SIZE,
   CELL_STATES,
   createPlayfield,
-  getCellState,
   getRevealableCells,
   getRevealStats,
   setCellsState,
 } from '../playfield.js';
 import { RETRO_COLORS, ensureRetroTextures } from '../retroStyle.js';
-import { getCurrentRunTimeMs } from '../runTimer.js';
 import { resolveTerritoryCapture } from '../territoryCapture.js';
-
-const GAME_OVER_FLOW_DELAY_MS = 420;
+import { createLevelBackground, destroyLevelBackground } from './gameSceneBackground.js';
+import { updateGameSceneDebugSnapshot } from './gameSceneDebug.js';
+import {
+  resolveDeathReason,
+  scheduleGameOverReturn,
+  scheduleLevelTransitionForScene,
+} from './gameSceneProgression.js';
+import {
+  finalizeGameSceneRunTimer,
+  freezeGameSceneRunTimer,
+  getFrameDeltaMs,
+  getNowMs,
+  isFreshRunState,
+  resetGameSceneSimulationClock,
+  syncGameSceneRunTimer,
+} from './gameSceneRuntime.js';
 const SIMULATION_STEP_MS = 16;
 const MAX_SIMULATION_STEPS_PER_FRAME = 6;
 const MAX_ACCUMULATED_TIME_MS = SIMULATION_STEP_MS * MAX_SIMULATION_STEPS_PER_FRAME;
@@ -103,7 +109,7 @@ export class GameScene extends Phaser.Scene {
     this.perfTracker = createPerfTracker();
     this.timerStartedAtMs = getNowMs();
     this.currentRunTimeMs = this.runState.elapsedTimeMs;
-    this.createBackgroundImage();
+    createLevelBackground(this);
     this.renderer = createBoardRenderer(this, this.perfTracker);
     this.hud = createHudRenderer();
     this.revealStats = getRevealStats(this.playfield);
@@ -116,7 +122,7 @@ export class GameScene extends Phaser.Scene {
     this.transitionSummary = null;
     this.frozenRunTimeMs = null;
     this.clearPendingTransition();
-    this.resetSimulationClock(this.time.now);
+    resetGameSceneSimulationClock(this, this.time.now);
 
     this.registerKeyboardInput();
     this.snapAllEntityMotion(this.simulationTimeMs);
@@ -136,7 +142,7 @@ export class GameScene extends Phaser.Scene {
     let simulationWasCapped = false;
 
     this.perfTracker?.startFrame(perfFrameStartMs);
-    this.syncRunTimer();
+    syncGameSceneRunTimer(this);
     this.refreshHudView();
 
     if (!this.levelComplete && !this.gameOver) {
@@ -238,73 +244,13 @@ export class GameScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.input.keyboard.off('keydown', this.keyDownHandler);
       this.input.keyboard.off('keyup', this.keyUpHandler);
-      if (this.backgroundMaskGraphics) {
-        this.backgroundMaskGraphics.destroy();
-        this.backgroundMaskGraphics = null;
-      }
+      destroyLevelBackground(this);
       clearInputState(this.inputState);
       hideHud(this.hud);
       this.clearPendingTransition();
       this.perfTracker?.detach();
       this.perfTracker = null;
     });
-  }
-
-  updateDebugSnapshot() {
-    if (typeof window === 'undefined') {
-      return;
-    }
-
-    window.__otterXonixScene = this;
-    window.__otterXonixDebug = {
-      captureTargetPercent: this.captureTargetPercent,
-      enemies: this.enemies.map((enemy) => ({
-        cellState: getCellState(this.playfield, enemy.x, enemy.y),
-        id: enemy.id,
-        kind: enemy.kind,
-        renderX: enemy.renderX,
-        renderY: enemy.renderY,
-        speed: enemy.speed,
-        x: enemy.x,
-        y: enemy.y,
-        currentDirection: enemy.currentDirection,
-      })),
-      gameOver: this.gameOver,
-      level: {
-        id: this.activeLevel.id,
-        index: this.activeLevel.index,
-        label: this.activeLevel.label,
-        total: getTotalLevelCount(),
-      },
-      lives: this.lives,
-      lastDeathSummary: this.lastDeathSummary,
-      levelComplete: this.levelComplete,
-      soundEnabled: isSoundEnabled(this.game),
-      totalTimeMs: this.currentRunTimeMs,
-      revealStats: {
-        revealedCells: this.revealStats.revealedCells,
-        totalRevealableCells: this.revealStats.totalRevealableCells,
-        percent: this.revealStats.percent,
-      },
-      lastCaptureSummary: this.lastCaptureSummary,
-      player: {
-        x: this.player.x,
-        y: this.player.y,
-        renderX: this.player.renderX,
-        renderY: this.player.renderY,
-        currentDirection: this.player.currentDirection,
-        isTrailActive: this.player.isTrailActive,
-        trailLength: this.player.trailCells.length,
-      },
-      input: {
-        heldDirectionOrder: [...this.inputState.heldDirectionOrder],
-        latestHeldDirection: this.inputState.latestHeldDirection,
-        fallbackHeldDirection: this.inputState.fallbackHeldDirection,
-        latchedDirection: this.inputState.latchedDirection,
-        requestedDirection: resolveRequestedDirection(this.inputState),
-      },
-      cellState: getCellState(this.playfield, this.player.x, this.player.y),
-    };
   }
 
   resolveClosedTrail(closedTrailCells, captureTimeMs = this.simulationTimeMs) {
@@ -345,7 +291,10 @@ export class GameScene extends Phaser.Scene {
       this.levelComplete = true;
       this.snapAllEntityMotion(freezeTimeMs);
       playSoundCue(this.game, 'levelComplete');
-      this.scheduleLevelTransition();
+      scheduleLevelTransitionForScene(
+        this,
+        freezeGameSceneRunTimer(this, freezeTimeMs),
+      );
     }
 
     this.refreshHudView();
@@ -361,7 +310,7 @@ export class GameScene extends Phaser.Scene {
     });
     this.player.x = PLAYER_START.x;
     this.player.y = PLAYER_START.y;
-    this.resetSimulationClock(resetTimeMs);
+    resetGameSceneSimulationClock(this, resetTimeMs);
     this.stopPlayerMotion(resetTimeMs);
     this.snapAllEntityMotion(resetTimeMs);
     this.lastDeathSummary = {
@@ -373,7 +322,7 @@ export class GameScene extends Phaser.Scene {
     playSoundCue(this.game, 'lifeLost');
 
     if (this.lives <= 0) {
-      const totalTimeMs = this.finalizeRunTimer();
+      const totalTimeMs = finalizeGameSceneRunTimer(this);
 
       this.gameOver = true;
       this.stopPlayerMotion(resetTimeMs);
@@ -381,16 +330,7 @@ export class GameScene extends Phaser.Scene {
       this.refreshBoardView();
       this.refreshDynamicEntityView();
       this.refreshHudView();
-      this.clearPendingTransition();
-      this.transitionEvent = this.time.delayedCall(GAME_OVER_FLOW_DELAY_MS, () => {
-        this.scene.start('BootScene', {
-          mode: 'gameOver',
-          lastDeathReason: this.lastDeathSummary.reason,
-          levelNumber: this.activeLevel.index + 1,
-          revealPercent: this.revealStats.percent,
-          totalTimeMs,
-        });
-      });
+      scheduleGameOverReturn(this, totalTimeMs);
       return;
     }
 
@@ -430,7 +370,7 @@ export class GameScene extends Phaser.Scene {
         transitionSummary: this.transitionSummary,
       });
     });
-    this.updateDebugSnapshot();
+    updateGameSceneDebugSnapshot(this);
   }
 
   refreshDynamicEntityView() {
@@ -450,77 +390,8 @@ export class GameScene extends Phaser.Scene {
     );
 
     if (changed) {
-      this.updateDebugSnapshot();
+      updateGameSceneDebugSnapshot(this);
     }
-  }
-
-  createBackgroundImage() {
-    const boundaryInset = BOUNDARY_THICKNESS * CELL_SIZE;
-    const innerWidth = this.scale.width - boundaryInset * 2;
-    const innerHeight = this.scale.height - boundaryInset * 2;
-
-    if (this.backgroundMaskGraphics) {
-      this.backgroundMaskGraphics.destroy();
-      this.backgroundMaskGraphics = null;
-    }
-
-    this.backgroundImage = this.add
-      .image(this.scale.width / 2, this.scale.height / 2, this.activeLevel.backgroundKey)
-      .setDepth(-2);
-
-    fitImageToViewport(
-      this.backgroundImage,
-      innerWidth,
-      innerHeight,
-      boundaryInset + innerWidth / 2,
-      boundaryInset + innerHeight / 2,
-    );
-
-    this.backgroundMaskGraphics = this.make.graphics({ add: false });
-    this.backgroundMaskGraphics.fillStyle(0xffffff, 1);
-    this.backgroundMaskGraphics.fillRect(
-      boundaryInset,
-      boundaryInset,
-      innerWidth,
-      innerHeight,
-    );
-    this.backgroundImage.setMask(this.backgroundMaskGraphics.createGeometryMask());
-  }
-
-  scheduleLevelTransition() {
-    const nextLevelIndex = getNextLevelIndex(this.runState.levelIndex);
-    const nextLives = Math.min(this.lives + 1, MAX_RUN_LIVES);
-    const totalTimeMs = this.freezeRunTimer();
-
-    this.transitionSummary = {
-      bonusAwarded: nextLives > this.lives,
-      isFinal: nextLevelIndex === null,
-      nextLevelIndex,
-      nextLevelNumber: nextLevelIndex === null ? null : nextLevelIndex + 1,
-      nextLives,
-    };
-    this.refreshBoardView();
-
-    this.transitionEvent = this.time.delayedCall(LEVEL_COMPLETE_DELAY_MS, () => {
-      const completedLevels = this.runState.completedLevels + 1;
-
-      if (nextLevelIndex === null) {
-        this.scene.start('BootScene', {
-          mode: 'victory',
-          livesRemaining: nextLives,
-          revealPercent: this.revealStats.percent,
-          totalTimeMs,
-        });
-        return;
-      }
-
-      this.scene.start('GameScene', {
-        completedLevels,
-        elapsedTimeMs: totalTimeMs,
-        levelIndex: nextLevelIndex,
-        lives: nextLives,
-      });
-    });
   }
 
   clearPendingTransition() {
@@ -528,41 +399,6 @@ export class GameScene extends Phaser.Scene {
       this.transitionEvent.remove(false);
       this.transitionEvent = null;
     }
-  }
-
-  syncRunTimer(nowMs = getNowMs()) {
-    if (Number.isFinite(this.frozenRunTimeMs)) {
-      this.currentRunTimeMs = this.frozenRunTimeMs;
-      return this.currentRunTimeMs;
-    }
-
-    this.currentRunTimeMs = getCurrentRunTimeMs(
-      this.runState.elapsedTimeMs,
-      this.timerStartedAtMs,
-      nowMs,
-    );
-
-    return this.currentRunTimeMs;
-  }
-
-  freezeRunTimer(nowMs = getNowMs()) {
-    const totalTimeMs = this.syncRunTimer(nowMs);
-
-    this.frozenRunTimeMs = totalTimeMs;
-    this.runState.elapsedTimeMs = totalTimeMs;
-
-    return totalTimeMs;
-  }
-
-  finalizeRunTimer(nowMs = getNowMs()) {
-    const totalTimeMs = Number.isFinite(this.frozenRunTimeMs)
-      ? this.frozenRunTimeMs
-      : this.syncRunTimer(nowMs);
-
-    this.runState.elapsedTimeMs = totalTimeMs;
-    this.timerStartedAtMs = nowMs;
-
-    return totalTimeMs;
   }
 
   advanceSimulationStep(stepDeltaMs, simulationTimeMs) {
@@ -635,13 +471,6 @@ export class GameScene extends Phaser.Scene {
       enemy.motionDurationMs = 0;
       enemy.isInMotion = false;
     });
-  }
-
-  resetSimulationClock(referenceTimeMs) {
-    this.lastFrameTimeMs = referenceTimeMs;
-    this.simulationAccumulatorMs = 0;
-    this.simulationTimeMs = referenceTimeMs;
-    this.playerStepAccumulatorMs = 0;
   }
 
   tryStartPlayerMoveImmediately(simulationTimeMs = this.simulationTimeMs) {
@@ -742,66 +571,9 @@ export class GameScene extends Phaser.Scene {
     }
 
     if (enemyStepResult.moved) {
-      this.updateDebugSnapshot();
+      updateGameSceneDebugSnapshot(this);
     }
   }
-}
-
-function resolveDeathReason(collisionResult) {
-  if (collisionResult.selfCollision) {
-    return 'self collision';
-  }
-
-  if (collisionResult.trailHit && collisionResult.playerHit) {
-    return 'trail hit and direct collision';
-  }
-
-  if (collisionResult.trailHit) {
-    return 'trail hit';
-  }
-
-  return 'direct collision';
-}
-
-function fitImageToViewport(
-  image,
-  viewportWidth,
-  viewportHeight,
-  centerX = viewportWidth / 2,
-  centerY = viewportHeight / 2,
-) {
-  const sourceImage = image.texture.getSourceImage();
-
-  if (!sourceImage?.width || !sourceImage?.height) {
-    image.setDisplaySize(viewportWidth, viewportHeight);
-    image.setPosition(centerX, centerY);
-    return;
-  }
-
-  // Keep the field fully covered and let any cropping happen at runtime, not in the source asset.
-  const scale = Math.max(
-    viewportWidth / sourceImage.width,
-    viewportHeight / sourceImage.height,
-  );
-
-  image.setScale(scale);
-  image.setPosition(centerX, centerY);
-}
-
-function getNowMs() {
-  if (typeof performance !== 'undefined' && typeof performance.now === 'function') {
-    return performance.now();
-  }
-
-  return Date.now();
-}
-
-function isFreshRunState(runState) {
-  return (
-    runState.levelIndex === 0 &&
-    runState.completedLevels === 0 &&
-    runState.elapsedTimeMs === 0
-  );
 }
 
 function isHandledGameplayKey(code) {
@@ -819,12 +591,4 @@ function isMovementKey(code) {
     code === 'KeyS' ||
     code === 'KeyD'
   );
-}
-
-function getFrameDeltaMs(currentTimeMs, previousTimeMs) {
-  if (!Number.isFinite(previousTimeMs)) {
-    return 0;
-  }
-
-  return Math.max(0, currentTimeMs - previousTimeMs);
 }

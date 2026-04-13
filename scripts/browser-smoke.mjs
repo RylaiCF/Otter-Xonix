@@ -1,67 +1,11 @@
-import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
-import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+import { runBrowserSmokeCheck as runBrowserSmokeCheckImplementation } from './browser-smoke/scenario.mjs';
+
 const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const repoRoot = path.resolve(__dirname, '..');
-
 const PREVIEW_URL = process.env.OTTER_XONIX_SMOKE_URL ?? 'http://127.0.0.1:4173/';
-const CDP_HOST = '127.0.0.1';
-const DEFAULT_TIMEOUT_MS = 15000;
-const POLL_INTERVAL_MS = 100;
-const BROWSER_LAUNCH_CANDIDATES = {
-  win32: [
-    { command: 'msedge', args: [] },
-    { command: 'chrome', args: [] },
-    { command: 'google-chrome', args: [] },
-    { command: 'chromium', args: [] },
-    { command: 'chromium-browser', args: [] },
-  ],
-  darwin: [
-    { command: 'open', args: ['-na', 'Microsoft Edge', '--args'] },
-    { command: 'open', args: ['-na', 'Google Chrome', '--args'] },
-    { command: 'open', args: ['-na', 'Chromium', '--args'] },
-    { command: 'microsoft-edge', args: [] },
-    { command: 'google-chrome', args: [] },
-    { command: 'chromium', args: [] },
-    { command: 'chromium-browser', args: [] },
-  ],
-  default: [
-    { command: 'microsoft-edge', args: [] },
-    { command: 'msedge', args: [] },
-    { command: 'google-chrome', args: [] },
-    { command: 'chrome', args: [] },
-    { command: 'chromium', args: [] },
-    { command: 'chromium-browser', args: [] },
-  ],
-};
-
-const KEY_DEFINITIONS = {
-  Enter: {
-    key: 'Enter',
-    code: 'Enter',
-    windowsVirtualKeyCode: 13,
-  },
-  ArrowLeft: {
-    key: 'ArrowLeft',
-    code: 'ArrowLeft',
-    windowsVirtualKeyCode: 37,
-  },
-  ArrowUp: {
-    key: 'ArrowUp',
-    code: 'ArrowUp',
-    windowsVirtualKeyCode: 38,
-  },
-  ArrowRight: {
-    key: 'ArrowRight',
-    code: 'ArrowRight',
-    windowsVirtualKeyCode: 39,
-  },
-};
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -73,6 +17,40 @@ function assert(condition, message) {
   }
 }
 
+function ensureSmokeTempRoot() {
+  const smokeTempRoot = path.join(repoRoot, '.tmp', 'browser-smoke');
+
+  fs.mkdirSync(smokeTempRoot, { recursive: true });
+
+  return smokeTempRoot;
+}
+
+function getExistingBrowserDebuggerUrl() {
+  const explicitWsUrl = process.env.OTTER_XONIX_CDP_WS_URL?.trim();
+
+  if (explicitWsUrl) {
+    return explicitWsUrl;
+  }
+
+  return null;
+}
+
+function getExistingBrowserDebuggerPort() {
+  const rawPort = process.env.OTTER_XONIX_CDP_PORT?.trim();
+
+  if (!rawPort) {
+    return null;
+  }
+
+  const port = Number(rawPort);
+
+  if (!Number.isInteger(port) || port <= 0) {
+    throw new Error(`OTTER_XONIX_CDP_PORT is invalid: ${rawPort}`);
+  }
+
+  return port;
+}
+
 function processExists(pid) {
   try {
     process.kill(pid, 0);
@@ -82,12 +60,13 @@ function processExists(pid) {
   }
 }
 
-function spawnCommand(command, args) {
+function spawnCommand(command, args, options = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, {
       cwd: repoRoot,
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
+      ...options,
     });
 
     let stdout = '';
@@ -103,6 +82,21 @@ function spawnCommand(command, args) {
     child.on('close', (code) => {
       resolve({ code, stdout, stderr });
     });
+  });
+}
+
+function dedupeLaunchCandidates(candidates) {
+  const seen = new Set();
+
+  return candidates.filter((candidate) => {
+    const candidateId = `${candidate.command}::${candidate.args.join('\0')}`.toLowerCase();
+
+    if (seen.has(candidateId)) {
+      return false;
+    }
+
+    seen.add(candidateId);
+    return true;
   });
 }
 
@@ -141,7 +135,11 @@ async function removeDirectoryWithRetries(directoryPath, attempts = 10, delayMs 
       fs.rmSync(directoryPath, { recursive: true, force: true });
       return;
     } catch (error) {
-      if (error?.code !== 'EPERM') {
+      if (
+        error?.code !== 'EPERM' &&
+        error?.code !== 'EBUSY' &&
+        error?.code !== 'ENOTEMPTY'
+      ) {
         throw error;
       }
 
@@ -149,7 +147,19 @@ async function removeDirectoryWithRetries(directoryPath, attempts = 10, delayMs 
     }
   }
 
-  fs.rmSync(directoryPath, { recursive: true, force: true });
+  try {
+    fs.rmSync(directoryPath, { recursive: true, force: true });
+  } catch (error) {
+    if (
+      error?.code === 'EPERM' ||
+      error?.code === 'EBUSY' ||
+      error?.code === 'ENOTEMPTY'
+    ) {
+      return;
+    }
+
+    throw error;
+  }
 }
 
 async function getFreePort() {
@@ -212,9 +222,75 @@ function getBrowserFlags(cdpPort, userDataDir) {
   ];
 }
 
-function getBrowserLaunchCandidates() {
+function toPowerShellLiteral(value) {
+  return `'${String(value).replace(/'/g, "''")}'`;
+}
+
+function encodePowerShellCommand(command) {
+  return Buffer.from(command, 'utf16le').toString('base64');
+}
+
+function getExistingWindowsBrowserCandidates() {
+  const installRoots = [
+    process.env.ProgramFiles,
+    process.env['ProgramFiles(x86)'],
+    process.env.LocalAppData,
+  ].filter(Boolean);
+  const candidates = [];
+
+  WINDOWS_BROWSER_INSTALLATIONS.forEach((installation) => {
+    installRoots.forEach((installRoot) => {
+      const executablePath = path.join(installRoot, ...installation.relativeSegments);
+
+      if (fs.existsSync(executablePath)) {
+        candidates.push({ command: executablePath, args: [] });
+      }
+    });
+  });
+
+  return dedupeLaunchCandidates(candidates);
+}
+
+async function getWindowsPathBrowserCandidates() {
+  const candidates = [];
+
+  for (const installation of WINDOWS_BROWSER_INSTALLATIONS) {
+    try {
+      const result = await spawnCommand('where.exe', [installation.executableName]);
+
+      if (result.code !== 0) {
+        continue;
+      }
+
+      result.stdout
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .forEach((executablePath) => {
+          candidates.push({ command: executablePath, args: [] });
+        });
+    } catch {
+      // Keep the fallback chain running when "where.exe" is unavailable.
+    }
+  }
+
+  return dedupeLaunchCandidates(candidates);
+}
+
+async function getBrowserLaunchCandidates() {
   if (process.env.OTTER_XONIX_BROWSER) {
     return [{ command: process.env.OTTER_XONIX_BROWSER, args: [] }];
+  }
+
+  if (os.platform() === 'win32') {
+    const windowsCandidates = dedupeLaunchCandidates([
+      ...getExistingWindowsBrowserCandidates(),
+      ...(await getWindowsPathBrowserCandidates()),
+    ]);
+
+    if (windowsCandidates.length > 0) {
+      return windowsCandidates;
+    }
   }
 
   return (
@@ -223,59 +299,149 @@ function getBrowserLaunchCandidates() {
   );
 }
 
-function launchBrowser(command, baseArgs, cdpPort, userDataDir) {
+async function launchBrowserWithPowerShell(command, baseArgs, cdpPort, userDataDir) {
+  const browserFlags = getBrowserFlags(cdpPort, userDataDir);
+  const argumentLiterals = [...baseArgs, ...browserFlags]
+    .map((value) => toPowerShellLiteral(value))
+    .join(', ');
+  const launchScript = [
+    `$process = Start-Process -FilePath ${toPowerShellLiteral(command)} -ArgumentList @(${argumentLiterals}) -WorkingDirectory ${toPowerShellLiteral(repoRoot)} -WindowStyle Hidden -PassThru`,
+    '$process.Id',
+  ].join('; ');
+  const encodedCommand = encodePowerShellCommand(launchScript);
+  const result = await spawnCommand(WINDOWS_CMD_PATH, [
+    '/d',
+    '/s',
+    '/c',
+    `"${WINDOWS_POWERSHELL_PATH}" -NoProfile -EncodedCommand ${encodedCommand}`,
+  ]);
+
+  if (result.code !== 0) {
+    throw new Error(
+      result.stderr.trim() ||
+      result.stdout.trim() ||
+      'PowerShell could not launch the browser process.'
+    );
+  }
+
+  const pid = Number(
+    result.stdout
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .pop()
+  );
+
+  if (!Number.isInteger(pid) || pid <= 0) {
+    throw new Error('PowerShell did not return a valid browser PID.');
+  }
+
+  return { pid };
+}
+
+async function launchBrowser(command, baseArgs, cdpPort, userDataDir) {
+  if (os.platform() === 'win32') {
+    return launchBrowserWithPowerShell(command, baseArgs, cdpPort, userDataDir);
+  }
+
   const browserFlags = getBrowserFlags(cdpPort, userDataDir);
 
   return spawn(command, [...baseArgs, ...browserFlags], {
     cwd: repoRoot,
-    stdio: 'ignore',
+    stdio: ['ignore', 'ignore', 'pipe'],
     windowsHide: true,
   });
 }
 
-async function startBrowser(cdpPort, userDataDir) {
-  const launchCandidates = getBrowserLaunchCandidates();
+function waitForBrowserSpawn(browserProcess) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+
+    browserProcess.once('spawn', () => {
+      settled = true;
+      resolve();
+    });
+
+    browserProcess.once('error', (error) => {
+      if (settled) {
+        return;
+      }
+
+      settled = true;
+      reject(error);
+    });
+  });
+}
+
+async function startBrowser(cdpPort, userDataDirRoot) {
+  const launchCandidates = await getBrowserLaunchCandidates();
   let lastError = null;
 
-  for (const candidate of launchCandidates) {
+  for (let index = 0; index < launchCandidates.length; index += 1) {
+    const candidate = launchCandidates[index];
+    const userDataDir = path.join(userDataDirRoot, `candidate-${index + 1}`);
+    let browserProcess = null;
+
     try {
-      const browserProcess = launchBrowser(candidate.command, candidate.args, cdpPort, userDataDir);
+      fs.mkdirSync(userDataDir, { recursive: true });
+      browserProcess = await launchBrowser(candidate.command, candidate.args, cdpPort, userDataDir);
 
-      await new Promise((resolve, reject) => {
-        let settled = false;
+      if (typeof browserProcess.once === 'function') {
+        await waitForBrowserSpawn(browserProcess);
+      }
 
-        browserProcess.once('spawn', () => {
-          settled = true;
-          resolve();
-        });
+      const browserWsUrl = await waitForWebSocketDebuggerUrl(
+        browserProcess,
+        cdpPort,
+        BROWSER_CDP_TIMEOUT_MS
+      );
 
-        browserProcess.once('error', (error) => {
-          if (settled) {
-            return;
-          }
-
-          settled = true;
-          reject(error);
-        });
-      });
-
-      return browserProcess;
+      return {
+        browserProcess,
+        browserWsUrl,
+      };
     } catch (error) {
       lastError = error;
+
+      if (browserProcess?.pid) {
+        await killProcessTree(browserProcess.pid);
+        await waitForProcessExit(browserProcess.pid, 12, 200);
+      }
     }
   }
 
   const errorDetails = lastError?.message ? ` Last error: ${lastError.message}` : '';
   throw new Error(
-    `No supported Chromium browser launch command was available. Set OTTER_XONIX_BROWSER if needed.${errorDetails}`
+    `No supported Chromium browser launch command was available. Set OTTER_XONIX_BROWSER if needed.${errorDetails} If browser launch is blocked in this environment, start Chromium manually with --remote-debugging-port and set OTTER_XONIX_CDP_PORT or OTTER_XONIX_CDP_WS_URL.`
   );
 }
 
-async function waitForWebSocketDebuggerUrl(cdpPort, timeoutMs = DEFAULT_TIMEOUT_MS) {
+async function waitForWebSocketDebuggerUrl(
+  browserProcess,
+  cdpPort,
+  timeoutMs = DEFAULT_TIMEOUT_MS
+) {
   const deadline = Date.now() + timeoutMs;
   const versionUrl = `http://${CDP_HOST}:${cdpPort}/json/version`;
+  let stderrOutput = '';
+  let processExited = false;
+  let processExitCode = null;
+
+  browserProcess?.stderr?.on('data', (chunk) => {
+    stderrOutput += chunk.toString();
+  });
+  browserProcess?.once?.('exit', (code) => {
+    processExited = true;
+    processExitCode = code;
+  });
 
   while (Date.now() < deadline) {
+    const stderrMatch = stderrOutput.match(/DevTools listening on (ws:\/\/[^\s]+)/);
+
+    if (stderrMatch) {
+      return stderrMatch[1];
+    }
+
     try {
       const response = await fetch(versionUrl);
       if (response.ok) {
@@ -288,7 +454,32 @@ async function waitForWebSocketDebuggerUrl(cdpPort, timeoutMs = DEFAULT_TIMEOUT_
       // Browser is still warming up.
     }
 
+    if (browserProcess?.pid && !processExists(browserProcess.pid)) {
+      processExited = true;
+    }
+
+    if (processExited) {
+      break;
+    }
+
     await sleep(POLL_INTERVAL_MS);
+  }
+
+  const stderrTail = stderrOutput
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(-20)
+    .join('\n');
+
+  if (stderrTail) {
+    throw new Error(stderrTail);
+  }
+
+  if (processExited) {
+    throw new Error(
+      `Browser exited before exposing a CDP websocket (exit code ${processExitCode ?? 'unknown'}).`
+    );
   }
 
   throw new Error('Chromium did not expose a CDP websocket in time.');
@@ -424,211 +615,35 @@ async function pressKey(client, sessionId, keyName) {
     throw new Error(`Unsupported key for smoke check: ${keyName}`);
   }
 
-  const expression = `(() => {
-    const event = {
-      key: ${JSON.stringify(keyDefinition.key)},
-      code: ${JSON.stringify(keyDefinition.code)},
-      repeat: false,
-      preventDefault() {},
-    };
-    const bootScene = window.__otterXonixGame?.scene?.keys?.BootScene;
-    const gameScene = window.__otterXonixScene;
+  const dispatchPayload = {
+    code: keyDefinition.code,
+    key: keyDefinition.key,
+    keyCode: keyDefinition.windowsVirtualKeyCode,
+    nativeVirtualKeyCode: keyDefinition.windowsVirtualKeyCode,
+    windowsVirtualKeyCode: keyDefinition.windowsVirtualKeyCode,
+  };
 
-    if (gameScene?.keyDownHandler) {
-      gameScene.keyDownHandler(event);
-      gameScene.keyUpHandler?.(event);
-      return 'game';
-    }
-
-    if (bootScene?.startHandler) {
-      bootScene.startHandler(event);
-      return 'boot';
-    }
-
-    return 'missing';
-  })()`;
-
-  const { result, exceptionDetails } = await client.send(
-    'Runtime.evaluate',
+  await client.send(
+    'Input.dispatchKeyEvent',
     {
-      expression,
-      returnByValue: true,
-      awaitPromise: true,
+      type: 'rawKeyDown',
+      ...dispatchPayload,
     },
     sessionId
   );
-
-  if (exceptionDetails) {
-    throw new Error(`Scene-level key dispatch failed for ${keyName}.`);
-  }
-
-  if (result?.value === 'missing') {
-    throw new Error(`No active scene handler was available for ${keyName}.`);
-  }
+  await sleep(30);
+  await client.send(
+    'Input.dispatchKeyEvent',
+    {
+      type: 'keyUp',
+      ...dispatchPayload,
+    },
+    sessionId
+  );
 }
 
 export async function runBrowserSmokeCheck() {
-  await waitForHttpOk(PREVIEW_URL);
-
-  const cdpPort = await getFreePort();
-  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'otter-xonix-smoke-'));
-  const browserProcess = await startBrowser(cdpPort, userDataDir);
-
-  let client;
-
-  try {
-    const browserWsUrl = await waitForWebSocketDebuggerUrl(cdpPort);
-    client = await connectCdp(browserWsUrl);
-
-    const { targetId } = await client.send('Target.createTarget', { url: 'about:blank' });
-    const { sessionId } = await client.send(
-      'Target.attachToTarget',
-      { targetId, flatten: true }
-    );
-
-    await client.send('Page.enable', {}, sessionId);
-    await client.send('Runtime.enable', {}, sessionId);
-    await client.send(
-      'Emulation.setDeviceMetricsOverride',
-      {
-        width: 1280,
-        height: 1040,
-        deviceScaleFactor: 1,
-        mobile: false,
-      },
-      sessionId
-    );
-    await client.send('Page.bringToFront', {}, sessionId);
-    await client.send('Page.navigate', { url: PREVIEW_URL }, sessionId);
-
-    await waitForTruthyExpression(
-      client,
-      sessionId,
-      "document.readyState === 'complete'",
-      'Page did not finish loading in time.'
-    );
-    await client.send(
-      'Runtime.evaluate',
-      {
-        expression: 'window.focus(); document.body?.focus?.();',
-      },
-      sessionId
-    );
-    await waitForTruthyExpression(
-      client,
-      sessionId,
-      'Boolean(window.__otterXonixMenuState)',
-      'BootScene did not finish initializing in time.'
-    );
-
-    await pressKey(client, sessionId, 'Enter');
-
-    await waitForTruthyExpression(
-      client,
-      sessionId,
-      "window.__otterXonixScene?.scene?.key === 'GameScene'",
-      'GameScene did not become active after pressing Enter.'
-    );
-    await sleep(250);
-
-    const initialFacing = await evaluate(
-      client,
-      sessionId,
-      `(() => ({
-        currentDirection: window.__otterXonixScene.player.currentDirection,
-        flipX: window.__otterXonixScene.renderer.playerSprite.flipX,
-      }))()`
-    );
-
-    assert(initialFacing.flipX === false, 'Player should start facing right.');
-
-    await pressKey(client, sessionId, 'ArrowLeft');
-    await waitForTruthyExpression(
-      client,
-      sessionId,
-      "window.__otterXonixScene.player.currentDirection === 'left'",
-      'Player never switched to the left direction.'
-    );
-    await waitForTruthyExpression(
-      client,
-      sessionId,
-      'window.__otterXonixScene.renderer.playerSprite.flipX === true',
-      'Player sprite did not flip left.'
-    );
-
-    await pressKey(client, sessionId, 'ArrowUp');
-    await waitForTruthyExpression(
-      client,
-      sessionId,
-      "window.__otterXonixScene.player.currentDirection === 'up'",
-      'Player never switched to the up direction.'
-    );
-    const verticalFacing = await evaluate(
-      client,
-      sessionId,
-      'window.__otterXonixScene.renderer.playerSprite.flipX'
-    );
-    assert(
-      verticalFacing === true,
-      'Player should preserve the last horizontal facing while moving vertically.'
-    );
-
-    await pressKey(client, sessionId, 'ArrowRight');
-    await waitForTruthyExpression(
-      client,
-      sessionId,
-      "window.__otterXonixScene.player.currentDirection === 'right'",
-      'Player never switched to the right direction.'
-    );
-    await waitForTruthyExpression(
-      client,
-      sessionId,
-      'window.__otterXonixScene.renderer.playerSprite.flipX === false',
-      'Player sprite did not flip right.'
-    );
-
-    const enemyFacingChecks = await evaluate(
-      client,
-      sessionId,
-      `(() => {
-        const scene = window.__otterXonixScene;
-        return scene.enemies.map((enemy) => {
-          const sprite = scene.renderer.enemySprites.get(enemy.id);
-          return {
-            id: enemy.id,
-            direction: enemy.currentDirection,
-            flipX: sprite?.flipX ?? null,
-          };
-        });
-      })()`
-    );
-
-    assert(enemyFacingChecks.length > 0, 'Expected enemy sprites to exist.');
-
-    for (const enemy of enemyFacingChecks) {
-      if (!enemy.direction) {
-        continue;
-      }
-
-      if (enemy.direction.endsWith('Left')) {
-        assert(enemy.flipX === true, `Enemy ${enemy.id} should face left for ${enemy.direction}.`);
-      }
-
-      if (enemy.direction.endsWith('Right')) {
-        assert(enemy.flipX === false, `Enemy ${enemy.id} should face right for ${enemy.direction}.`);
-      }
-    }
-
-    console.log(`Smoke check passed against ${PREVIEW_URL}.`);
-  } finally {
-    if (client) {
-      await client.close();
-    }
-
-    await killProcessTree(browserProcess.pid);
-    await waitForProcessExit(browserProcess.pid);
-    await removeDirectoryWithRetries(userDataDir);
-  }
+  return runBrowserSmokeCheckImplementation();
 }
 
 const executedDirectly = process.argv[1]

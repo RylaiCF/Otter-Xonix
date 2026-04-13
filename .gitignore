@@ -25,3 +25,4 @@ dist-ssr
 .codex-preview.pid
 .codex-preview.out.log
 .codex-preview.err.log
+.tmp/
